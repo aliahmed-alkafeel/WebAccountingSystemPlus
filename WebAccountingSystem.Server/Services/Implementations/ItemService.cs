@@ -1,0 +1,243 @@
+
+using AccountingSystem.Services.Interfaces;
+using AccountingSystem.Repositories.Interfaces;
+using AccountingSystem.DTOs;
+using AccountingSystem.Entities;
+using AccountingSystem.Exceptions.NotFound;
+using System;
+using System.Collections.Generic;
+using Microsoft.EntityFrameworkCore;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace AccountingSystem.Services.Implementations
+{
+    public class ItemService : IItemService
+    {
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly ICurrencyService _currencyService;
+        private readonly ILoggerManager _logger;
+
+        public ItemService(
+            IUnitOfWork unitOfWork,
+            ICurrencyService currencyService,
+            ILoggerManager logger)
+        {
+            _unitOfWork = unitOfWork;
+            _currencyService = currencyService;
+            _logger = logger;
+        }
+
+        public async Task<List<ItemDto>> GetAllItemsAsync(CancellationToken cancellationToken = default)
+        {
+            _logger.LogDebug("ItemService: GetAllItemsAsync started.");
+
+            var items = await _unitOfWork.Repository<Item>()
+                .NoTrackingSelect()
+                .Select(i => new ItemDto
+                {
+                    Id = i.Id,
+                    Name = i.Name,
+                    Price = i.Price,
+                    IsActive = i.IsActive,
+                    Notes = i.Notes,
+                    Category = new CategoryDto
+                    {
+                        Id = i.Category.Id,
+                        Name = i.Category.Name,
+                        IsActive = i.Category.IsActive
+                    },
+                })
+                .ToListAsync(cancellationToken);
+
+            _logger.LogInfo($"ItemService: Retrieved {items.Count} items successfully.");
+            return items;
+        }
+
+        public async Task<ItemDto> GetItemByIdAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            _logger.LogDebug($"ItemService: GetItemByIdAsync started for item ID {id}.");
+
+            var item = await _unitOfWork.Repository<Item>()
+                .NoTrackingSelect()
+                .Where(i => i.Id == id)
+                .Select(i => new ItemDto
+                {
+                    Id = i.Id,
+                    Name = i.Name,
+                    Price = i.Price,
+                    IsActive = i.IsActive,
+                    Notes = i.Notes,
+                    CategoryGuid = i.CategoryGuid
+                })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (item == null)
+            {
+                _logger.LogWarn($"ItemService: Item with ID {id} was not found.");
+                throw new ItemNotFoundException(id);
+            }
+
+            _logger.LogInfo($"ItemService: Item with ID {id} retrieved successfully.");
+            return item;
+        }
+
+        public async Task<ItemDto> CreateItemAsync(CreateItemDto model)
+        {
+            if (model == null)
+            {
+                _logger.LogWarn("ItemService: CreateItemAsync received a null model.");
+                throw new ArgumentNullException(nameof(model), "بيانات المادة مطلوبة.");
+            }
+
+            _logger.LogDebug($"ItemService: CreateItemAsync started for item '{model.Name}' in category ID {model.CategoryGuid}.");
+
+            var cancellationToken = model.CancellationToken;
+
+            // لا يُضاف أي سجل جديد ما لم توجد عملة رئيسية واحدة بالضبط.
+            await _currencyService.EnsureExactlyOneMainCurrencyAsync("إضافة المادة", cancellationToken);
+
+            var item = new Item
+            {
+                Name = model.Name,
+                Price = model.Price.Value,
+                IsActive = model.IsActive,
+                Notes = model.Notes,
+                CategoryGuid = model.CategoryGuid
+            };
+
+            await _unitOfWork.Repository<Item>().AddAsync(item, cancellationToken);
+
+            var created = await _unitOfWork.SaveChangesAsync(cancellationToken) > 0;
+
+            if (created)
+            {
+                _logger.LogInfo($"ItemService: Item with ID {item.Id} created successfully.");
+            }
+            else
+            {
+                _logger.LogWarn($"ItemService: Item '{model.Name}' was not created because no changes were saved.");
+            }
+
+            return await GetItemByIdAsync(item.Id, cancellationToken);
+        }
+
+        public async Task<ItemDto> UpdateItemAsync(UpdateItemDto model)
+        {
+            if (model == null)
+            {
+                _logger.LogWarn("ItemService: UpdateItemAsync received a null model.");
+                throw new ArgumentNullException(nameof(model), "بيانات المادة مطلوبة.");
+            }
+
+            _logger.LogDebug($"ItemService: UpdateItemAsync started for item ID {model.Id}.");
+
+            var cancellationToken = model.CancellationToken;
+
+            var item = await _unitOfWork.Repository<Item>()
+                .Select()
+                .FirstOrDefaultAsync(i => i.Id == model.Id, cancellationToken);
+
+            if (item == null)
+            {
+                _logger.LogWarn($"ItemService: Item with ID {model.Id} was not found for update.");
+                throw new ItemNotFoundException(model.Id);
+            }
+
+            await EnsureCategoryCanBeAssignedAsync(
+              model.CategoryGuid,
+              model.IsActive,
+              cancellationToken);
+
+            item.Name = model.Name;
+            item.Price = model.Price.Value;
+            item.IsActive = model.IsActive;
+            item.Notes = model.Notes;
+            item.CategoryGuid = model.CategoryGuid;
+
+            _unitOfWork.Repository<Item>().Update(item);
+
+            // الحفظ بدون تغيير فعلي لا يُعد فشلاً؛ الأخطاء الحقيقية تُرمى كاستثناءات.
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInfo($"ItemService: Item with ID {item.Id} updated successfully.");
+            return await GetItemByIdAsync(item.Id, cancellationToken);
+        }
+
+        private async Task EnsureCategoryCanBeAssignedAsync(
+            Guid categoryGuid,
+            bool activateItem,
+            CancellationToken cancellationToken = default)
+        {
+            _logger.LogDebug($"ItemService: Validating category ID {categoryGuid} for item assignment.");
+
+            var category = await _unitOfWork.Repository<Category>()
+                .NoTrackingSelect()
+                .Where(c => c.Id == categoryGuid)
+                .Select(c => new
+                {
+                    c.Id,
+                    c.IsActive
+                })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (category == null)
+            {
+                _logger.LogWarn($"ItemService: Category with ID {categoryGuid} was not found or has been deleted.");
+                throw new CategoryNotFoundException(categoryGuid);
+            }
+
+            if (activateItem && !category.IsActive)
+            {
+                _logger.LogWarn($"ItemService: Cannot activate an item because category with ID {categoryGuid} is inactive.");
+                throw new InvalidOperationException(
+                    "لا يمكن تفعيل المادة لأن التصنيف المرتبط بها غير فعال. يرجى تفعيل التصنيف أولاً.");
+            }
+        }
+
+        public async Task<ItemDto> DeleteItemAsync(Guid modelId, CancellationToken cancellationToken = default)
+        {
+            _logger.LogDebug($"ItemService: DeleteItemAsync started for item ID {modelId}.");
+
+            var item = await _unitOfWork.Repository<Item>()
+                .Select()
+                .FirstOrDefaultAsync(i => i.Id == modelId, cancellationToken);
+
+            if (item == null)
+            {
+                _logger.LogWarn($"ItemService: Item with ID {modelId} was not found for deletion.");
+                throw new ItemNotFoundException(modelId);
+            }
+
+            // التحقق من ارتباط المادة بأي بند فاتورة.
+            var isUsedInBills = await _unitOfWork.Repository<BillItem>()
+                .NoTrackingSelect()
+                .AnyAsync(bi => bi.ItemGuid == modelId, cancellationToken);
+
+            if (isUsedInBills)
+            {
+                _logger.LogWarn($"ItemService: Item with ID {modelId} cannot be deleted because it is used in one or more bills.");
+                throw new InvalidOperationException(
+                    "لا يمكن حذف المادة لأنها مرتبطة بفاتورة أو أكثر.");
+            }
+
+            var deletedItem = await GetItemByIdAsync(modelId, cancellationToken);
+
+            _unitOfWork.Repository<Item>().Delete(item);
+
+            var deleted = await _unitOfWork.SaveChangesAsync(cancellationToken) > 0;
+
+            if (deleted)
+            {
+                _logger.LogInfo($"ItemService: Item with ID {modelId} deleted successfully.");
+            }
+            else
+            {
+                _logger.LogWarn($"ItemService: Item with ID {modelId} was not deleted because no changes were saved.");
+            }
+
+            return deletedItem;
+        }
+    }
+}

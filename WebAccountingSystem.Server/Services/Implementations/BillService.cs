@@ -1,0 +1,415 @@
+using Data.Repositories.Interfaces;
+using AccountingSystem.Services.Interfaces;
+using AccountingSystem.Repositories.Interfaces;
+using AccountingSystem.DTOs;
+using AccountingSystem.Entities;
+using AccountingSystem.Exceptions.NotFound;
+using System;
+using System.Collections.Generic;
+using Microsoft.EntityFrameworkCore;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace AccountingSystem.Services.Implementations
+{
+    public class BillService : IBillService
+    {
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly ICurrencyService _currencyService;
+        private readonly ILoggerManager _logger;
+
+        public BillService(
+            IUnitOfWork unitOfWork,
+            ICurrencyService currencyService,
+            ILoggerManager logger)
+        {
+            _unitOfWork = unitOfWork;
+            _currencyService = currencyService;
+            _logger = logger;
+        }
+
+        public async Task<List<BillDto>> GetAllBillsAsync(CancellationToken cancellationToken = default)
+        {
+            _logger.LogDebug("BillService: GetAllBillsAsync started.");
+
+            var bills = await _unitOfWork.Repository<Bill>()
+                .NoTrackingSelect()
+                .OrderByDescending(b => b.Date)
+                .Select(b => new BillDto
+                {
+                    Id = b.Id,
+                    BillNumber = b.BillNumber,
+                    BillType = b.BillType,
+                    AccountTreeGuid = b.AccountTreeGuid,
+                    CurrencyGuid = b.CurrencyGuid,
+                    CurrencyEqualValue = b.CurrencyEqualValue,
+                    Date = b.Date,
+                    Notes = b.Notes,
+                    AccountTree = new AccountsTreeDto
+                    {
+                        Id = b.AccountTree.Id,
+                        AccountCode = b.AccountTree.AccountCode,
+                        AccountName = b.AccountTree.AccountName
+                    },
+                    Currency = new CurrencyDto
+                    {
+                        Id = b.Currency.Id,
+                        CurrencyName = b.Currency.CurrencyName,
+                        CurrencySymbol = b.Currency.CurrencySymbol
+                    }
+                })
+                .ToListAsync(cancellationToken);
+
+            _logger.LogInfo($"BillService: Retrieved {bills.Count} bills successfully.");
+            return bills;
+        }
+
+        public async Task<BillDto> GetBillByIdAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            _logger.LogDebug($"BillService: GetBillByIdAsync started for bill ID {id}.");
+
+            var bill = await _unitOfWork.Repository<Bill>()
+                .NoTrackingSelect()
+                .Where(b => b.Id == id)
+                .Select(b => new BillDto
+                {
+                    Id = b.Id,
+                    BillNumber = b.BillNumber,
+                    BillType = b.BillType,
+                    AccountTreeGuid = b.AccountTreeGuid,
+                    CurrencyGuid = b.CurrencyGuid,
+                    CurrencyEqualValue = b.CurrencyEqualValue,
+                    Date = b.Date,
+                    Notes = b.Notes,
+                    AccountTree = new AccountsTreeDto
+                    {
+                        Id = b.AccountTree.Id,
+                        AccountCode = b.AccountTree.AccountCode,
+                        AccountName = b.AccountTree.AccountName
+                    },
+                    Currency = new CurrencyDto
+                    {
+                        Id = b.Currency.Id,
+                        CurrencyName = b.Currency.CurrencyName,
+                        CurrencySymbol = b.Currency.CurrencySymbol
+                    }
+                })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (bill == null)
+            {
+                _logger.LogWarn($"BillService: Bill with ID {id} was not found.");
+                throw new BillNotFoundException(id);
+            }
+
+            bill.BillItems = await GetBillItemsAsync(id, cancellationToken);
+
+            _logger.LogInfo($"BillService: Bill with ID {id} retrieved successfully.");
+            return bill;
+        }
+
+        public async Task<BillDto> GetBillByNumberAsync(int billNumber, CancellationToken cancellationToken = default)
+        {
+            _logger.LogDebug($"BillService: GetBillByNumberAsync started for bill number {billNumber}.");
+
+            if (billNumber <= 0)
+            {
+                _logger.LogWarn($"BillService: Invalid bill number {billNumber} supplied for lookup.");
+                throw new ArgumentException("رقم الفاتورة مطلوب.", nameof(billNumber));
+            }
+
+            var bill = await _unitOfWork.Repository<Bill>()
+                .NoTrackingSelect()
+                .Where(b => b.BillNumber == billNumber)
+                .OrderByDescending(b => b.Date)
+                .Select(b => new BillDto
+                {
+                    Id = b.Id,
+                    BillNumber = b.BillNumber,
+                    BillType = b.BillType,
+                    AccountTreeGuid = b.AccountTreeGuid,
+                    CurrencyGuid = b.CurrencyGuid,
+                    CurrencyEqualValue = b.CurrencyEqualValue,
+                    Date = b.Date,
+                    Notes = b.Notes,
+                    AccountTree = new AccountsTreeDto
+                    {
+                        Id = b.AccountTree.Id,
+                        AccountCode = b.AccountTree.AccountCode,
+                        AccountName = b.AccountTree.AccountName
+                    },
+                    Currency = new CurrencyDto
+                    {
+                        Id = b.Currency.Id,
+                        CurrencyName = b.Currency.CurrencyName,
+                        CurrencySymbol = b.Currency.CurrencySymbol
+                    }
+                })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (bill == null)
+            {
+                _logger.LogWarn($"BillService: Bill with number {billNumber} was not found.");
+                return null;
+            }
+
+            bill.BillItems = await GetBillItemsAsync(bill.Id, cancellationToken);
+
+            _logger.LogInfo($"BillService: Bill with number {billNumber} (ID {bill.Id}) retrieved successfully.");
+            return bill;
+        }
+
+        private async Task<List<BillItemDto>> GetBillItemsAsync(Guid billId, CancellationToken cancellationToken = default)
+        {
+            _logger.LogDebug($"BillService: GetBillItemsAsync started for bill ID {billId}.");
+
+            var billItems = await _unitOfWork.Repository<BillItem>()
+                .NoTrackingSelect()
+                .Where(bi => bi.BillGuid == billId)
+                .Select(bi => new BillItemDto
+                {
+                    Id = bi.Id,
+                    BillGuid = bi.BillGuid,
+                    ItemGuid = bi.ItemGuid,
+                    Qty = bi.Qty,
+                    Price = bi.Price,
+                    Notes = bi.Notes,
+                    Item = new ItemDto
+                    {
+                        Id = bi.Item.Id,
+                        Name = bi.Item.Name
+                    }
+                })
+                .ToListAsync(cancellationToken);
+
+            _logger.LogDebug($"BillService: Retrieved {billItems.Count} items for bill ID {billId}.");
+            return billItems;
+        }
+
+        public async Task<BillDto> CreateBillAsync(CreateBillDto model)
+        {
+            if (model == null)
+            {
+                _logger.LogWarn("BillService: CreateBillAsync received a null model.");
+                throw new ArgumentNullException(nameof(model), "بيانات الفاتورة مطلوبة.");
+            }
+
+            if (model.BillItems == null)
+            {
+                _logger.LogWarn("BillService: CreateBillAsync received a model without bill items.");
+                throw new ArgumentException("تفاصيل الفاتورة مطلوبة.", nameof(model));
+            }
+
+            _logger.LogDebug(
+                $"BillService: CreateBillAsync started for bill type '{model.BillType}', " +
+                $"currency ID {model.CurrencyGuid}, account tree ID {model.AccountTreeGuid}, " +
+                $"with {model.BillItems.Count} items.");
+
+            var cancellationToken = model.CancellationToken;
+
+            await _currencyService.EnsureExactlyOneMainCurrencyAsync("إضافة الفاتورة", cancellationToken);
+
+            var currency = await _unitOfWork.Repository<Currency>()
+                .NoTrackingSelect()
+                .FirstOrDefaultAsync(c => c.Id == model.CurrencyGuid, cancellationToken);
+
+            if (currency == null)
+            {
+                _logger.LogWarn($"BillService: Currency with ID {model.CurrencyGuid} was not found while creating a bill.");
+                throw new CurrencyNotFoundException(model.CurrencyGuid);
+            }
+
+            if (currency.CurrencyEqual <= 0)
+            {
+                _logger.LogWarn($"BillService: Currency with ID {currency.Id} has an invalid conversion value of {currency.CurrencyEqual}.");
+                throw new InvalidOperationException("قيمة تحويل العملة يجب أن تكون أكبر من صفر");
+            }
+
+            var lastBillNumber = await _unitOfWork.Repository<Bill>()
+                .NoTrackingSelect()
+                .Where(b => b.BillNumber >= 1)
+                .OrderByDescending(b => b.BillNumber)
+                .Select(b => (int?)b.BillNumber)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            var bill = new Bill
+            {
+                BillNumber = (lastBillNumber ?? 0) + 1,
+                BillType = model.BillType,
+                AccountTreeGuid = model.AccountTreeGuid,
+                CurrencyGuid = model.CurrencyGuid,
+                CurrencyEqualValue = currency.CurrencyEqual,
+                Date = model.Date,
+                Notes = model.Notes
+            };
+
+            foreach (var item in model.BillItems)
+            {
+                bill.BillItems.Add(new BillItem
+                {
+                    BillGuid = bill.Id,
+                    ItemGuid = item.ItemGuid,
+                    Qty = item.Qty,
+                    Price = item.Price,
+                    Notes = item.Notes
+                });
+            }
+
+            await _unitOfWork.Repository<Bill>().AddAsync(bill, cancellationToken);
+
+            var created = await _unitOfWork.SaveChangesAsync(cancellationToken) > 0;
+
+            if (created)
+            {
+                _logger.LogInfo(
+                    $"BillService: Bill with ID {bill.Id} and number {bill.BillNumber} created successfully.");
+            }
+            else
+            {
+                _logger.LogWarn($"BillService: Bill with number {bill.BillNumber} was not created because no changes were saved.");
+            }
+
+            return await GetBillByIdAsync(bill.Id, cancellationToken);
+        }
+
+        public async Task<BillDto> UpdateBillAsync(UpdateBillDto model)
+        {
+            if (model == null)
+            {
+                _logger.LogWarn("BillService: UpdateBillAsync received a null model.");
+                throw new ArgumentNullException(nameof(model), "بيانات الفاتورة مطلوبة.");
+            }
+
+            if (model.BillItems == null)
+            {
+                _logger.LogWarn($"BillService: UpdateBillAsync received a model without bill items for bill ID {model.Id}.");
+                throw new ArgumentException("تفاصيل الفاتورة مطلوبة.", nameof(model));
+            }
+
+            _logger.LogDebug(
+                $"BillService: UpdateBillAsync started for bill ID {model.Id} with {model.BillItems.Count} items.");
+
+            var cancellationToken = model.CancellationToken;
+
+            var bill = await _unitOfWork.Repository<Bill>()
+                .Select()
+                .Include(b => b.BillItems)
+                .FirstOrDefaultAsync(b => b.Id == model.Id, cancellationToken);
+
+            if (bill == null)
+            {
+                _logger.LogWarn($"BillService: Bill with ID {model.Id} was not found for update.");
+                throw new BillNotFoundException(model.Id);
+            }
+
+            if (model.CurrencyEqualValue <= 0)
+            {
+                _logger.LogWarn($"BillService: Bill with ID {model.Id} cannot be updated because the exchange rate is {model.CurrencyEqualValue}.");
+                throw new InvalidOperationException("سعر الصرف يجب أن يكون أكبر من صفر");
+            }
+
+            bill.BillNumber = model.BillNumber;
+            bill.BillType = model.BillType;
+            bill.AccountTreeGuid = model.AccountTreeGuid;
+            bill.CurrencyGuid = model.CurrencyGuid;
+            bill.CurrencyEqualValue = model.CurrencyEqualValue;
+            bill.Date = model.Date;
+            bill.Notes = model.Notes;
+
+            var existingItems = bill.BillItems
+                .Where(bi => !bi.IsDeleted)
+                .ToList();
+
+            var incomingIds = new HashSet<Guid>(
+                model.BillItems
+                    .Where(bi => bi.Id != Guid.Empty)
+                    .Select(bi => bi.Id));
+
+            foreach (var oldItem in existingItems.Where(
+                bi => !incomingIds.Contains(bi.Id)))
+            {
+                _logger.LogDebug($"BillService: Removing bill item with ID {oldItem.Id} from bill ID {bill.Id}.");
+                _unitOfWork.Repository<BillItem>().Delete(oldItem);
+            }
+
+            foreach (var item in model.BillItems)
+            {
+                var existingItem = existingItems.FirstOrDefault(
+                    bi => bi.Id == item.Id && item.Id != Guid.Empty);
+
+                if (item.Id != Guid.Empty && existingItem == null)
+                {
+                    _logger.LogWarn($"BillService: Bill item with ID {item.Id} was not found within bill ID {model.Id}.");
+                    throw new BillItemNotFoundException(item.Id);
+                }
+
+                if (existingItem != null)
+                {
+                    existingItem.ItemGuid = item.ItemGuid;
+                    existingItem.Qty = item.Qty;
+                    existingItem.Price = item.Price;
+                    existingItem.Notes = item.Notes;
+                }
+                else
+                {
+                    bill.BillItems.Add(new BillItem
+                    {
+                        BillGuid = bill.Id,
+                        ItemGuid = item.ItemGuid,
+                        Qty = item.Qty,
+                        Price = item.Price,
+                        Notes = item.Notes
+                    });
+                }
+            }
+
+            _unitOfWork.Repository<Bill>().Update(bill);
+
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInfo($"BillService: Bill with ID {bill.Id} updated successfully.");
+            return await GetBillByIdAsync(bill.Id, cancellationToken);
+        }
+
+        public async Task<BillDto> DeleteBillAsync(Guid modelId, CancellationToken cancellationToken = default)
+        {
+            _logger.LogDebug($"BillService: DeleteBillAsync started for bill ID {modelId}.");
+
+            var bill = await _unitOfWork.Repository<Bill>()
+                .Select()
+                .Include(b => b.BillItems)
+                .FirstOrDefaultAsync(b => b.Id == modelId, cancellationToken);
+
+            if (bill == null)
+            {
+                _logger.LogWarn($"BillService: Bill with ID {modelId} was not found for deletion.");
+                throw new BillNotFoundException(modelId);
+            }
+
+            foreach (var item in bill.BillItems.ToList())
+            {
+                _logger.LogDebug($"BillService: Deleting item with ID {item.Id} from bill ID {modelId}.");
+                _unitOfWork.Repository<BillItem>().Delete(item);
+            }
+
+            var deletedBill = await GetBillByIdAsync(modelId, cancellationToken);
+
+            _unitOfWork.Repository<Bill>().Delete(bill);
+
+            var deleted = await _unitOfWork.SaveChangesAsync(cancellationToken) > 0;
+
+            if (deleted)
+            {
+                _logger.LogInfo($"BillService: Bill with ID {modelId} deleted successfully.");
+            }
+            else
+            {
+                _logger.LogWarn($"BillService: Bill with ID {modelId} was not deleted because no changes were saved.");
+            }
+
+            return deletedBill;
+        }
+    }
+}

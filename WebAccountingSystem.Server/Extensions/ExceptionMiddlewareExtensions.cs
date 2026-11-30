@@ -1,0 +1,46 @@
+﻿using AccountingSystem.ErrorModel;
+using AccountingSystem.Exceptions.BadRequest;
+using AccountingSystem.Exceptions.NotFound;
+using AccountingSystem.Services.Interfaces;
+using Microsoft.AspNetCore.Diagnostics;
+using System.Net;
+
+namespace AccountingSystem.Extensions
+{
+    public static class ExceptionMiddlewareExtensions
+    {
+        public static void ConfigureExceptionHandler(this WebApplication app,
+       ILoggerManager logger)
+        {
+            app.UseExceptionHandler(appError =>
+            {
+                appError.Run(async context =>
+                {
+                    var contextFeature = context.Features.Get<IExceptionHandlerFeature>();
+                    if (contextFeature == null) return;
+                    
+                    if (contextFeature.Error is OperationCanceledException)
+                    {
+                        logger.LogInfo("Request was cancelled.");
+                        return;
+                    }
+
+                    context.Response.ContentType = "application/json";
+                        context.Response.StatusCode = contextFeature.Error switch
+                        {
+                            BadRequestException => StatusCodes.Status400BadRequest,
+                            NotFoundException => StatusCodes.Status404NotFound,
+                            _ => StatusCodes.Status500InternalServerError
+                        };
+                        logger.LogError($"Something went wrong: {contextFeature.Error}");
+                        await context.Response.WriteAsync(new ErrorDetails()
+                        {
+                            StatusCode = context.Response.StatusCode,
+                            Message = contextFeature.Error.Message,
+                        }.ToString());
+                    
+                });
+            });
+        }
+    }
+}

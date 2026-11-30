@@ -1,0 +1,305 @@
+
+using Data.Repositories.Interfaces;
+using AccountingSystem.Services.Interfaces;
+using AccountingSystem.Repositories.Interfaces;
+using AccountingSystem.DTOs;
+using AccountingSystem.Entities;
+using AccountingSystem.Exceptions.NotFound;
+using System;
+using System.Collections.Generic;
+using Microsoft.EntityFrameworkCore;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace AccountingSystem.Services.Implementations
+{
+    public class VoucherService : IVoucherService
+    {
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly ICurrencyService _currencyService;
+        private readonly ILoggerManager _logger;
+
+        public VoucherService(
+            IUnitOfWork unitOfWork,
+            ICurrencyService currencyService,
+            ILoggerManager logger)
+        {
+            _unitOfWork = unitOfWork;
+            _currencyService = currencyService;
+            _logger = logger;
+        }
+
+        public async Task<List<VoucherDto>> GetAllVouchersAsync(CancellationToken cancellationToken = default)
+        {
+            _logger.LogDebug("VoucherService: GetAllVouchersAsync started.");
+
+            var vouchers = await _unitOfWork.Repository<Voucher>()
+                .NoTrackingSelect()
+                .OrderByDescending(v => v.Date)
+                .Select(v => new VoucherDto
+                {
+                    Id = v.Id,
+                    VoucherNumber = v.VoucherNumber,
+                    VoucherType = v.VoucherType,
+                    AccountTreeGuid = v.AccountTreeGuid,
+                    Amount = v.Amount,
+                    CurrencyGuid = v.CurrencyGuid,
+                    CurrencyEqualValue = v.CurrencyEqualValue,
+                    Date = v.Date,
+                    Notes = v.Notes,
+                    AccountTree = new AccountsTreeDto
+                    {
+                        Id = v.AccountTree.Id,
+                        AccountCode = v.AccountTree.AccountCode,
+                        AccountName = v.AccountTree.AccountName
+                    },
+                    Currency = new CurrencyDto
+                    {
+                        Id = v.Currency.Id,
+                        CurrencyName = v.Currency.CurrencyName,
+                        CurrencySymbol = v.Currency.CurrencySymbol
+                    }
+                })
+                .ToListAsync(cancellationToken);
+
+            _logger.LogInfo($"VoucherService: Retrieved {vouchers.Count} vouchers successfully.");
+            return vouchers;
+        }
+
+        public async Task<VoucherDto> GetVoucherByIdAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            _logger.LogDebug($"VoucherService: GetVoucherByIdAsync started for voucher ID {id}.");
+
+            var voucher = await _unitOfWork.Repository<Voucher>()
+                .NoTrackingSelect()
+                .Where(v => v.Id == id)
+                .Select(v => new VoucherDto
+                {
+                    Id = v.Id,
+                    VoucherNumber = v.VoucherNumber,
+                    VoucherType = v.VoucherType,
+                    AccountTreeGuid = v.AccountTreeGuid,
+                    Amount = v.Amount,
+                    CurrencyGuid = v.CurrencyGuid,
+                    CurrencyEqualValue = v.CurrencyEqualValue,
+                    Date = v.Date,
+                    Notes = v.Notes
+                })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (voucher == null)
+            {
+                _logger.LogWarn($"VoucherService: Voucher with ID {id} was not found.");
+                throw new VoucherNotFoundException(id);
+            }
+
+            _logger.LogInfo($"VoucherService: Voucher with ID {id} retrieved successfully.");
+            return voucher;
+        }
+
+        public async Task<VoucherDto> CreateVoucherAsync(CreateVoucherDto model)
+        {
+            if (model == null)
+            {
+                _logger.LogWarn("VoucherService: CreateVoucherAsync received a null model.");
+                throw new ArgumentNullException(nameof(model), "بيانات السند مطلوبة");
+            }
+
+            _logger.LogDebug(
+                $"VoucherService: CreateVoucherAsync started for voucher type '{model.VoucherType}', " +
+                $"amount {model.Amount}, currency ID {model.CurrencyGuid}, account tree ID {model.AccountTreeGuid}.");
+
+            var cancellationToken = model.CancellationToken;
+
+            await _currencyService.EnsureExactlyOneMainCurrencyAsync("إضافة السند", cancellationToken);
+
+            var currency = await _unitOfWork.Repository<Currency>()
+                          .NoTrackingSelect()
+                          .FirstOrDefaultAsync(c => c.Id == model.CurrencyGuid, cancellationToken);
+
+            if (currency == null)
+            {
+                _logger.LogWarn($"VoucherService: Currency with ID {model.CurrencyGuid} was not found while creating a voucher.");
+                throw new CurrencyNotFoundException(model.CurrencyGuid);
+            }
+
+            if (currency.CurrencyEqual <= 0)
+            {
+                _logger.LogWarn($"VoucherService: Currency with ID {currency.Id} has an invalid conversion value of {currency.CurrencyEqual}.");
+                throw new InvalidOperationException(
+                    "قيمة تحويل العملة يجب أن تكون أكبر من صفر");
+            }
+            var voucherNumber = await GenerateVoucherNumberAsync(
+            model.VoucherType,
+            cancellationToken
+            );
+
+            var voucher = new Voucher
+            {
+                VoucherNumber = voucherNumber,
+                VoucherType = model.VoucherType,
+                AccountTreeGuid = model.AccountTreeGuid.Value,
+                Amount = model.Amount.Value,
+                CurrencyGuid = model.CurrencyGuid,
+                CurrencyEqualValue = currency.CurrencyEqual,
+                Date = DateTime.Now,
+                Notes = model.Notes
+            };
+
+            await _unitOfWork.Repository<Voucher>().AddAsync(voucher, cancellationToken);
+
+            var created = await _unitOfWork.SaveChangesAsync(cancellationToken) > 0;
+
+            if (created)
+            {
+                _logger.LogInfo(
+                    $"VoucherService: Voucher with ID {voucher.Id} and number '{voucher.VoucherNumber}' created successfully.");
+            }
+            else
+            {
+                _logger.LogWarn($"VoucherService: Voucher with number '{voucher.VoucherNumber}' was not created because no changes were saved.");
+            }
+
+            return await GetVoucherByIdAsync(voucher.Id, cancellationToken);
+        }
+
+        public async Task<VoucherDto> UpdateVoucherAsync(UpdateVoucherDto model)
+        {
+            if (model == null)
+            {
+                _logger.LogWarn("VoucherService: UpdateVoucherAsync received a null model.");
+                throw new ArgumentNullException(nameof(model), "بيانات السند مطلوبة.");
+            }
+
+            _logger.LogDebug($"VoucherService: UpdateVoucherAsync started for voucher ID {model.Id}.");
+
+            var cancellationToken = model.CancellationToken;
+
+            var voucher = await _unitOfWork.Repository<Voucher>()
+                .Select()
+                .FirstOrDefaultAsync(v => v.Id == model.Id, cancellationToken);
+
+            if (voucher == null)
+            {
+                _logger.LogWarn($"VoucherService: Voucher with ID {model.Id} was not found for update.");
+                throw new VoucherNotFoundException(model.Id);
+            }
+
+            voucher.VoucherNumber = model.VoucherNumber;
+            voucher.VoucherType = model.VoucherType;
+            voucher.AccountTreeGuid = model.AccountTreeGuid.Value;
+            voucher.Amount = model.Amount.Value;
+            voucher.CurrencyGuid = model.CurrencyGuid;
+            voucher.CurrencyEqualValue = model.CurrencyEqualValue;
+            voucher.Date = model.Date;
+            voucher.Notes = model.Notes;
+
+            _unitOfWork.Repository<Voucher>().Update(voucher);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInfo($"VoucherService: Voucher with ID {voucher.Id} updated successfully.");
+            return await GetVoucherByIdAsync(voucher.Id, cancellationToken);
+        }
+
+
+        public async Task<VoucherDto> DeleteVoucherAsync(Guid modelId, CancellationToken cancellationToken = default)
+        {
+            _logger.LogDebug($"VoucherService: DeleteVoucherAsync started for voucher ID {modelId}.");
+
+            var voucher = await _unitOfWork.Repository<Voucher>()
+                .Select()
+                .FirstOrDefaultAsync(v => v.Id == modelId, cancellationToken);
+
+            if (voucher == null)
+            {
+                _logger.LogWarn($"VoucherService: Voucher with ID {modelId} was not found for deletion.");
+                throw new VoucherNotFoundException(modelId);
+            }
+
+            var deletedVoucher = await GetVoucherByIdAsync(modelId, cancellationToken);
+
+            _unitOfWork.Repository<Voucher>().Delete(voucher);
+
+            var deleted = await _unitOfWork.SaveChangesAsync(cancellationToken) > 0;
+
+            if (deleted)
+            {
+                _logger.LogInfo($"VoucherService: Voucher with ID {modelId} deleted successfully.");
+            }
+            else
+            {
+                _logger.LogWarn($"VoucherService: Voucher with ID {modelId} was not deleted because no changes were saved.");
+            }
+
+            return deletedVoucher;
+        }
+
+        private async Task<string> GenerateVoucherNumberAsync(
+            string voucherType,
+            CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(voucherType))
+            {
+                _logger.LogWarn("VoucherService: Voucher type is required to generate a voucher number.");
+                throw new ArgumentException(
+                    "نوع السند مطلوب.",
+                    nameof(voucherType));
+            }
+
+            string typeCode;
+
+            if (voucherType.Trim() == VoucherType.Receipt)
+            {
+                typeCode = "REC";
+            }
+            else if (voucherType.Trim() == VoucherType.Payment)
+            {
+                typeCode = "PAY";
+            }
+            else
+            {
+                _logger.LogWarn($"VoucherService: Invalid voucher type '{voucherType}' supplied for voucher number generation.");
+                throw new ArgumentException(
+                    "نوع السند غير صالح.",
+                    nameof(voucherType));
+            }
+            var year = DateTime.Now.Year;
+            var prefix = $"{typeCode}-{year}-";
+
+            var lastVoucherNumber = await _unitOfWork.Repository<Voucher>()
+                .NoTrackingSelect(DeletedStatus.All)
+                .Where(v => v.VoucherNumber.StartsWith(prefix))
+                .OrderByDescending(v => v.VoucherNumber)
+                .Select(v => v.VoucherNumber)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            var lastSequence = 0;
+
+            if (!string.IsNullOrEmpty(lastVoucherNumber))
+            {
+                var sequencePart = lastVoucherNumber.Substring(prefix.Length);
+
+                if (!int.TryParse(
+                        sequencePart,
+                        NumberStyles.None,
+                        CultureInfo.InvariantCulture,
+                        out lastSequence))
+                {
+                    _logger.LogWarn($"VoucherService: Invalid existing voucher number '{lastVoucherNumber}' encountered while generating a new number.");
+                    throw new InvalidOperationException(
+                        $"رقم السند غير صالح: {lastVoucherNumber}");
+                }
+            }
+
+            var nextSequence = lastSequence + 1;
+
+            _logger.LogDebug(
+                $"VoucherService: Generated voucher number for type '{voucherType}' with sequence {nextSequence}.");
+
+            return $"{prefix}{nextSequence:D6}";
+        }
+    }
+}

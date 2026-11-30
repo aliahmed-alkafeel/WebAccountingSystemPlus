@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="webaccountingsystem.client/webaccountingsystem.client.esproj">
+    <Build />
+    <Deploy />
+  </Project>
+  <Project Path="WebAccountingSystem.Server/WebAccountingSystem.Server.csproj" />
+</Solution>

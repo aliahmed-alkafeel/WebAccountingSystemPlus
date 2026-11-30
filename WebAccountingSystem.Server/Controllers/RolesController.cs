@@ -1,0 +1,23 @@
+using AccountingSystem.Services.Interfaces;
+using Microsoft.AspNetCore.Mvc;
+
+namespace AccountingSystem.Controllers
+{
+    [ApiController]
+    [Route("api/[controller]")]
+    public class RolesController : ControllerBase
+    {
+        private readonly IGroupService _groupService;
+
+        public RolesController(IGroupService groupService)
+        {
+            _groupService = groupService;
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
+        {
+            throw new NotImplementedException();
+        }
+    }
+}
