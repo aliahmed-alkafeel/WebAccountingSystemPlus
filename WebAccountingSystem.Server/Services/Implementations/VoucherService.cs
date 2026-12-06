@@ -14,6 +14,10 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
+using WebAccountingSystem.Server.DTOs;
+using WebAccountingSystem.Server.DTOs.VouchersDTOs;
+using WebAccountingSystem.Server.Extensions;
+
 namespace AccountingSystem.Services.Implementations
 {
     public class VoucherService : IVoucherService
@@ -30,6 +34,61 @@ namespace AccountingSystem.Services.Implementations
             _unitOfWork = unitOfWork;
             _currencyService = currencyService;
             _logger = logger;
+        }
+
+        public Task<PagedResultDto<VoucherDto, VoucherFilterDto>> GetPagedVouchersAsync(VoucherFilterDto filter)
+        {
+            var query = _unitOfWork.Repository<Voucher>().NoTrackingSelect();
+
+            if (filter.Search?.Trim() is { Length: > 0 } search)
+                query = query.Where(voucher => voucher.VoucherNumber.Contains(search) || voucher.AccountTree.AccountName.Contains(search));
+            if (filter.VoucherType?.Trim() is { Length: > 0 } voucherType)
+                query = query.Where(voucher => voucher.VoucherType.Contains(voucherType));
+            if (filter.MinAmount is decimal minAmount)
+                query = query.Where(voucher => voucher.Amount >= minAmount);
+            if (filter.FromDate?.Date is DateTime fromDate)
+                query = query.Where(voucher => voucher.Date >= fromDate);
+            if (filter.ToDate?.Date is DateTime toDate && toDate < DateTime.MaxValue.Date)
+            {
+                var dayAfter = toDate.AddDays(1);
+                query = query.Where(voucher => voucher.Date < dayAfter);
+            }
+
+            var ordered = filter.Sort switch
+            {
+                "voucherNumber_asc" => query.OrderBy(voucher => voucher.VoucherNumber),
+                "voucherNumber_desc" => query.OrderByDescending(voucher => voucher.VoucherNumber),
+                "voucherType_asc" => query.OrderBy(voucher => voucher.VoucherType),
+                "voucherType_desc" => query.OrderByDescending(voucher => voucher.VoucherType),
+                "amount_asc" => query.OrderBy(voucher => voucher.Amount),
+                "amount_desc" => query.OrderByDescending(voucher => voucher.Amount),
+                "currency.currencySymbol_asc" => query.OrderBy(voucher => voucher.Currency.CurrencySymbol),
+                "currency.currencySymbol_desc" => query.OrderByDescending(voucher => voucher.Currency.CurrencySymbol),
+                "date_asc" => query.OrderBy(voucher => voucher.Date),
+                _ => query.OrderByDescending(voucher => voucher.Date)
+            };
+
+            return ordered.ThenBy(voucher => voucher.Id).ToPagedResultAsync(filter, voucher => new VoucherDto
+            {
+                Id = voucher.Id,
+                VoucherNumber = voucher.VoucherNumber,
+                VoucherType = voucher.VoucherType,
+                Date = voucher.Date,
+                Amount = voucher.Amount,
+                CurrencyEqualValue = voucher.CurrencyEqualValue,
+                Notes = voucher.Notes,
+                AccountTree = new AccountsTreeDto
+                {
+                    Id = voucher.AccountTree.Id,
+                    AccountName = voucher.AccountTree.AccountName
+                },
+                Currency = new CurrencyDto
+                {
+                    Id = voucher.Currency.Id,
+                    CurrencyName = voucher.Currency.CurrencyName,
+                    CurrencySymbol = voucher.Currency.CurrencySymbol
+                }
+            });
         }
 
         public async Task<List<VoucherDto>> GetAllVouchersAsync(CancellationToken cancellationToken = default)

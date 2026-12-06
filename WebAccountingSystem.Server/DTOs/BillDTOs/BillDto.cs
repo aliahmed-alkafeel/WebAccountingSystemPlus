@@ -7,6 +7,7 @@ using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq;
 using System.Text;
+using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 
 namespace AccountingSystem.DTOs
@@ -18,6 +19,8 @@ namespace AccountingSystem.DTOs
         public Guid AccountTreeGuid { get; set; }
         public Guid CurrencyGuid { get; set; }
         public decimal CurrencyEqualValue { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public decimal? TotalAmount { get; set; }
         public DateTime Date { get; set; } = DateTime.Now;
         public AccountsTreeDto AccountTree { get; set; } = null!;
         public CurrencyDto Currency { get; set; } = null!;

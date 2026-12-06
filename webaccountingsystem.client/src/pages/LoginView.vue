@@ -41,42 +41,154 @@ async function login() {
 </script>
 
 <template>
-  <v-main class="bg-grey-lighten-4">
-    <v-container class="d-flex align-center justify-center fill-height pa-4">
-      <v-card class="pa-6" width="100%" max-width="420" variant="outlined">
-        <h1 class="text-h5 mb-6">تسجيل الدخول</h1>
-        <form @submit.prevent="login">
-          <v-alert v-if="error" class="mb-4" type="error" variant="tonal">{{ error }}</v-alert>
+  <v-main class="login-screen" dir="rtl">
+    <v-card class="login-card" variant="outlined">
+      <header class="login-brand">
+        <span class="login-mark" aria-hidden="true">
+          <v-icon icon="mdi-finance" size="24" />
+        </span>
+        <h1>المحاسب</h1>
+        <p>حيث تُدار الحسابات، ويُنظَّم المخزون، وتُتابَع المبيعات</p>
+      </header>
+
+      <form class="login-form" aria-label="تسجيل الدخول" @submit.prevent="login">
+        <v-alert v-if="error" type="error" variant="tonal" density="compact" rounded="lg">
+          {{ error }}
+        </v-alert>
+
+        <div class="login-field">
+          <label for="login-username">اسم المستخدم</label>
           <v-text-field
+            id="login-username"
             v-model="username"
-            label="اسم المستخدم"
             name="username"
             autocomplete="username"
+            color="#4058bd"
+            density="comfortable"
             variant="outlined"
+            hide-details
             required
           />
+        </div>
+
+        <div class="login-field">
+          <label for="login-password">كلمة المرور</label>
           <v-text-field
+            id="login-password"
             v-model="password"
-            label="كلمة المرور"
             name="password"
             type="password"
             autocomplete="current-password"
+            color="#4058bd"
+            density="comfortable"
             variant="outlined"
+            hide-details
             required
           />
-          <v-checkbox v-model="rememberMe" label="تذكّرني" density="compact" hide-details />
-          <v-btn
-            class="mt-4"
-            type="submit"
-            block
-            color="indigo"
-            :disabled="!username.trim() || !password"
-            :loading="submitting"
-          >
-            دخول
-          </v-btn>
-        </form>
-      </v-card>
-    </v-container>
+        </div>
+
+        <v-checkbox
+          v-model="rememberMe"
+          label="تذكّرني"
+          color="#4058bd"
+          density="compact"
+          hide-details
+        />
+
+        <v-btn
+          class="login-submit"
+          type="submit"
+          block
+          height="46"
+          rounded="lg"
+          variant="flat"
+          :disabled="!username.trim() || !password"
+          :loading="submitting"
+        >
+          تسجيل الدخول
+        </v-btn>
+      </form>
+    </v-card>
   </v-main>
 </template>
+
+<style scoped>
+.login-screen {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 1rem;
+  background: #eff3f9;
+}
+
+.login-card {
+  width: min(100%, 28.5rem);
+  padding: clamp(1.375rem, 5vw, 2rem);
+  border-color: #dce4ef;
+  border-radius: 1rem;
+  background: #fff;
+  color: #142442;
+  box-shadow: 0 10px 28px rgb(20 36 66 / 6%);
+}
+
+.login-brand {
+  margin-block-end: 1.5rem;
+  text-align: center;
+}
+
+.login-mark {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2.625rem;
+  block-size: 2.625rem;
+  border-radius: 0.75rem;
+  background: #eaf0fc;
+  color: #4058bd;
+}
+
+.login-brand h1 {
+  margin-block: 0.5rem 0.25rem;
+  font-size: 1.875rem;
+  font-weight: 700;
+}
+
+.login-brand p {
+  color: #536580;
+  font-size: 0.875rem;
+  line-height: 1.9;
+  text-wrap: balance;
+}
+
+.login-form {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.login-field {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.login-field label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.login-field :deep(.v-field) {
+  border-radius: 0.625rem;
+}
+
+.login-submit,
+.login-submit:disabled {
+  background: #4058bd;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: normal;
+  opacity: 1;
+}
+
+.login-submit:disabled :deep(.v-btn__overlay) {
+  opacity: 0;
+}
+</style>

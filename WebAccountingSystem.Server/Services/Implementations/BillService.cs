@@ -12,6 +12,10 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
+using WebAccountingSystem.Server.DTOs;
+using WebAccountingSystem.Server.DTOs.BillDTOs;
+using WebAccountingSystem.Server.Extensions;
+
 namespace AccountingSystem.Services.Implementations
 {
     public class BillService : IBillService
@@ -28,6 +32,64 @@ namespace AccountingSystem.Services.Implementations
             _unitOfWork = unitOfWork;
             _currencyService = currencyService;
             _logger = logger;
+        }
+
+        public Task<PagedResultDto<BillDto, BillFilterDto>> GetPagedBillsAsync(BillFilterDto filter)
+        {
+            var query = _unitOfWork.Repository<Bill>().NoTrackingSelect();
+
+            if (filter.Search?.Trim() is { Length: > 0 } search)
+            {
+                query = int.TryParse(search, out var billNumber)
+                    ? query.Where(bill => bill.BillNumber == billNumber || bill.AccountTree.AccountName.Contains(search))
+                    : query.Where(bill => bill.AccountTree.AccountName.Contains(search));
+            }
+
+            if (filter.BillType?.Trim() is { Length: > 0 } billType)
+                query = query.Where(bill => bill.BillType.Contains(billType));
+            if (filter.FromDate?.Date is DateTime fromDate)
+                query = query.Where(bill => bill.Date >= fromDate);
+            if (filter.ToDate?.Date is DateTime toDate && toDate < DateTime.MaxValue.Date)
+            {
+                var dayAfter = toDate.AddDays(1);
+                query = query.Where(bill => bill.Date < dayAfter);
+            }
+
+            var ordered = filter.Sort switch
+            {
+                "billNumber_asc" => query.OrderBy(bill => bill.BillNumber),
+                "billNumber_desc" => query.OrderByDescending(bill => bill.BillNumber),
+                "billType_asc" => query.OrderBy(bill => bill.BillType),
+                "billType_desc" => query.OrderByDescending(bill => bill.BillType),
+                "accountTree.accountName_asc" => query.OrderBy(bill => bill.AccountTree.AccountName),
+                "accountTree.accountName_desc" => query.OrderByDescending(bill => bill.AccountTree.AccountName),
+                "date_asc" => query.OrderBy(bill => bill.Date),
+                _ => query.OrderByDescending(bill => bill.Date)
+            };
+
+            return ordered.ThenBy(bill => bill.Id).ToPagedResultAsync(filter, bill => new BillDto
+            {
+                Id = bill.Id,
+                BillNumber = bill.BillNumber,
+                BillType = bill.BillType,
+                Date = bill.Date,
+                Notes = bill.Notes,
+                CurrencyEqualValue = bill.CurrencyEqualValue,
+                TotalAmount = bill.BillItems
+                    .Where(line => !line.IsDeleted)
+                    .Sum(line => (decimal?)(line.Qty * line.Price)) ?? 0m,
+                Currency = new CurrencyDto
+                {
+                    Id = bill.Currency.Id,
+                    CurrencySymbol = bill.Currency.CurrencySymbol
+                },
+                AccountTree = new AccountsTreeDto
+                {
+                    Id = bill.AccountTree.Id,
+                    AccountCode = bill.AccountTree.AccountCode,
+                    AccountName = bill.AccountTree.AccountName
+                }
+            });
         }
 
         public async Task<List<BillDto>> GetAllBillsAsync(CancellationToken cancellationToken = default)

@@ -10,6 +10,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using WebAccountingSystem.Server.DTOs;
+using WebAccountingSystem.Server.DTOs.EmployeeDTOs;
+using WebAccountingSystem.Server.Extensions;
+
 namespace AccountingSystem.Services.Implementations
 {
     public class EmployeeService : IEmployeeService
@@ -26,6 +30,44 @@ namespace AccountingSystem.Services.Implementations
             _unitOfWork = unitOfWork;
             _passwordHasher = passwordHasher;
             _logger = logger;
+        }
+
+        public Task<PagedResultDto<EmployeeDto, EmployeeFilterDto>> GetPagedEmployeesAsync(EmployeeFilterDto filter)
+        {
+            var query = _unitOfWork.Repository<Employee>().NoTrackingSelect();
+
+            query = query.Where(employee => employee.Group != null && !employee.Group.IsDeleted);
+
+            if (filter.Search?.Trim() is { Length: > 0 } search)
+                query = query.Where(employee => employee.FirstName.Contains(search) ||
+                    employee.LastName.Contains(search) || employee.Username.Contains(search));
+            if (filter.GroupName?.Trim() is { Length: > 0 } groupName)
+                query = query.Where(employee => employee.Group.GroupName.Contains(groupName));
+            if (filter.IsActive is bool isActive)
+                query = query.Where(employee => (employee.EmployeeEndingDate == null) == isActive);
+
+            var ordered = filter.Sort switch
+            {
+                "firstName_desc" => query.OrderByDescending(employee => employee.FirstName),
+                "lastName_asc" => query.OrderBy(employee => employee.LastName),
+                "lastName_desc" => query.OrderByDescending(employee => employee.LastName),
+                "group.groupName_asc" => query.OrderBy(employee => employee.Group.GroupName),
+                "group.groupName_desc" => query.OrderByDescending(employee => employee.Group.GroupName),
+                _ => query.OrderBy(employee => employee.FirstName)
+            };
+
+            return ordered.ThenBy(employee => employee.Id).ToPagedResultAsync(filter, employee => new EmployeeDto
+            {
+                Id = employee.Id,
+                FirstName = employee.FirstName,
+                LastName = employee.LastName,
+                Username = employee.Username,
+                Email = employee.Email,
+                PhoneNumber = employee.PhoneNumber,
+                EmployeeStartingDate = employee.EmployeeStartingDate,
+                EmployeeEndingDate = employee.EmployeeEndingDate,
+                Group = new GroupDto { Id = employee.Group.Id, GroupName = employee.Group.GroupName }
+            });
         }
 
         public async Task<List<EmployeeDto>> GetAllEmployeesAsync(CancellationToken cancellationToken = default)

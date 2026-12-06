@@ -1,15 +1,19 @@
 
-using AccountingSystem.Services.Interfaces;
-using AccountingSystem.Repositories.Interfaces;
 using AccountingSystem.DTOs;
 using AccountingSystem.Entities;
 using AccountingSystem.Exceptions.NotFound;
+using AccountingSystem.Repositories.Implementations;
+using AccountingSystem.Repositories.Interfaces;
+using AccountingSystem.Services.Interfaces;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
-using Microsoft.EntityFrameworkCore;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using WebAccountingSystem.Server.DTOs;
+using WebAccountingSystem.Server.DTOs.ItemDTOs;
+using WebAccountingSystem.Server.Extensions;
 
 namespace AccountingSystem.Services.Implementations
 {
@@ -53,6 +57,76 @@ namespace AccountingSystem.Services.Implementations
 
             _logger.LogInfo($"ItemService: Retrieved {items.Count} items successfully.");
             return items;
+        }
+
+        public async Task<ItemsPageDto> GetPagedItemsAsync(ItemFilterDto filter)
+        {
+            var items = _unitOfWork.Repository<Item>().NoTrackingSelect();
+
+            if (!string.IsNullOrWhiteSpace(filter.Search))
+            {
+                items = items.Where(item => item.Name.Contains(filter.Search));
+            }
+
+            if (filter.MinPrice is decimal minPrice)
+            {
+                items = items.Where(item => item.Price >= minPrice);
+            }
+
+            if (filter.MaxPrice is decimal maxPrice)
+            {
+                items = items.Where(item => item.Price <= maxPrice);
+            }
+
+            if (filter.CategoryId is Guid categoryId)
+            {
+                items = items.Where(item => item.CategoryGuid == categoryId);
+            }
+
+            if (filter.IsActive is bool isActive)
+            {
+                items = items.Where(item => item.IsActive == isActive);
+            }
+
+            var orderedItems = filter.Sort switch
+            {
+                "name_desc" => items.OrderByDescending(item => item.Name),
+                "price_asc" => items.OrderBy(item => item.Price),
+                "price_desc" => items.OrderByDescending(item => item.Price),
+                "isActive_asc" => items.OrderBy(item => item.IsActive),
+                "isActive_desc" => items.OrderByDescending(item => item.IsActive),
+                "category.name_asc" => items.OrderBy(item => item.Category.Name),
+                "category.name_desc" => items.OrderByDescending(item => item.Category.Name),
+                _ => items.OrderBy(item => item.Name)
+            };
+
+            var dtoPage = await orderedItems
+                .ThenBy(item => item.Id)
+                .ToPagedListAsync(
+                    filter.Page,
+                    filter.PageSize,
+                    item => new ItemDto
+                    {
+                        Id = item.Id,
+                        Name = item.Name,
+                        Code = item.Code,
+                        Price = item.Price,
+                        IsActive = item.IsActive,
+                        Notes = item.Notes,
+                        Category = new CategoryDto
+                        {
+                            Id = item.Category.Id,
+                            Name = item.Category.Name,
+                            IsActive = item.Category.IsActive
+                        }
+                    },
+                    filter.CancellationToken);
+
+            return new ItemsPageDto
+            {
+                Items = dtoPage,
+                Filter = filter
+            };
         }
 
         public async Task<ItemDto> GetItemByIdAsync(Guid id, CancellationToken cancellationToken = default)

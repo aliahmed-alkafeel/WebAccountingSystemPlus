@@ -2,6 +2,7 @@ using AccountingSystem.DTOs;
 using AccountingSystem.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using WebAccountingSystem.Server.DTOs.AccountsTreeDTOs;
 
 namespace AccountingSystem.Controllers
 {
@@ -22,6 +23,14 @@ namespace AccountingSystem.Controllers
         {
             var result = await _accountsTreeService.GetAllAccountsAsync(cancellationToken);
             return Ok(result);
+        }
+
+        [Authorize]
+        [HttpGet("GetPaged")]
+        public async Task<IActionResult> GetPaged([FromQuery] AccountsTreeFilterDto filter, CancellationToken cancellationToken)
+        {
+            filter.CancellationToken = cancellationToken;
+            return Ok(await _accountsTreeService.GetPagedAccountsAsync(filter));
         }
 
         [HttpGet("{id:guid}")]

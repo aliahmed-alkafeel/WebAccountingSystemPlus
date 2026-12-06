@@ -10,6 +10,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
+using WebAccountingSystem.Server.DTOs;
+using WebAccountingSystem.Server.DTOs.GroupDTOs;
+using WebAccountingSystem.Server.Extensions;
+
 namespace RestaurantManagement.Areas.Dashboard.Services
 {
     public class GroupService : IGroupService
@@ -155,6 +159,41 @@ namespace RestaurantManagement.Areas.Dashboard.Services
             }
 
             return deletedGroup;
+        }
+
+        public Task<PagedResultDto<GroupDto, GroupFilterDto>> GetPagedGroupsAsync(GroupFilterDto filter)
+        {
+            var query = _unitOfWork.Repository<Group>().NoTrackingSelect();
+
+            if (filter.Search?.Trim() is { Length: > 0 } search)
+                query = query.Where(group => group.GroupName.Contains(search));
+            if (filter.RoleName?.Trim() is { Length: > 0 } roleName)
+                query = query.Where(group => group.GroupRoles.Any(link =>
+                    !link.IsDeleted && !link.Role.IsDeleted && link.Role.RoleName.Contains(roleName)));
+
+            var ordered = filter.Sort switch
+            {
+                "groupName_desc" => query.OrderByDescending(group => group.GroupName),
+                "notes_asc" => query.OrderBy(group => group.Notes),
+                "notes_desc" => query.OrderByDescending(group => group.Notes),
+                _ => query.OrderBy(group => group.GroupName)
+            };
+
+            return ordered.ThenBy(group => group.Id).ToPagedResultAsync(filter, group => new GroupDto
+            {
+                Id = group.Id,
+                GroupName = group.GroupName,
+                Notes = group.Notes,
+                GroupRoles = group.GroupRoles
+                    .Where(link => !link.IsDeleted && !link.Role.IsDeleted)
+                    .OrderBy(link => link.Role.RoleName)
+                    .Select(link => new GroupRoleDto
+                    {
+                        Id = link.Id,
+                        Role = new RoleDto { Id = link.Role.Id, RoleName = link.Role.RoleName }
+                    })
+                    .ToList()
+            });
         }
 
         public async Task<List<GroupDto>> GetAllGroupsAsync(CancellationToken cancellationToken = default)

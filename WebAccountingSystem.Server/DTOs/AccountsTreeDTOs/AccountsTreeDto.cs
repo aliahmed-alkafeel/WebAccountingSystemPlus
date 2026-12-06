@@ -21,7 +21,7 @@ namespace AccountingSystem.DTOs
         public bool IsLeaf { get; set; }
 
         public bool IsActive { get; set; }
-        public AccountsTreeDto Parent { get; set; } = null!;
+        public AccountsTreeDto? Parent { get; set; }
 
         public ICollection<BillDto> Bills { get; set; } = new HashSet<BillDto>();
         public ICollection<VoucherDto> Vouchers { get; set; } = new HashSet<VoucherDto>();

@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useDisplay } from 'vuetify'
 
 const { mobile } = useDisplay({ mobileBreakpoint: 'md' })
 const drawer = ref(!mobile.value)
 const rail = ref(false)
-const wider = ref(false)
+const collapsed = computed(() => !mobile.value && rail.value)
 
 const items = [
   { title: 'الأصناف', icon: 'mdi-shape-outline', to: { name: 'categories' } },
@@ -25,7 +25,7 @@ function closeOnMobile() {
 </script>
 
 <template>
-  <v-app-bar v-if="mobile" class="sidebar-type" color="indigo" density="compact" elevation="0">
+  <v-app-bar v-if="mobile" color="#142442" density="compact" elevation="0">
     <v-app-bar-nav-icon
       aria-label="فتح أو إغلاق قائمة التنقل"
       aria-controls="app-sidebar"
@@ -45,48 +45,50 @@ function closeOnMobile() {
   <v-navigation-drawer
     id="app-sidebar"
     v-model="drawer"
-    class="sidebar-type"
     aria-label="القائمة الرئيسية"
-    color="indigo"
+    color="#142442"
     location="right"
     mobile-breakpoint="md"
     :permanent="!mobile"
-    :rail="!mobile && rail"
-    :rail-width="wider ? 80 : 56"
-
+    :rail="collapsed"
   >
-  <template #prepend>
-  <div
-    v-if="!mobile"
-    class="d-flex align-center ga-2 py-3"
-    :class="rail ? 'justify-center' : 'justify-space-between px-3'"
-  >
-    <div v-if="!rail" class="sidebar-brand">
-      <span class="sidebar-mark" aria-hidden="true">
-        <v-icon icon="mdi-finance" size="24" />
-      </span>
-      <span class="sidebar-title">المحاسب</span>
-    </div>
+    <template #prepend>
+      <div
+        v-if="!mobile"
+        class="d-flex ga-2 px-2 py-3"
+        :class="collapsed ? 'flex-column align-center' : 'align-center justify-space-between'"
+      >
+        <div class="sidebar-brand">
+          <span class="sidebar-mark" aria-hidden="true">
+            <v-icon icon="mdi-finance" size="24" />
+          </span>
+          <span v-if="!collapsed" class="sidebar-title">المحاسب</span>
+        </div>
 
-    <v-btn
-      icon="mdi-menu"
-      :aria-label="rail ? 'توسيع القائمة' : 'طي القائمة'"
-      variant="text"
-      size="large"
-      @click="rail = !rail"
-    />
-  </div>
-  <v-divider />
-</template>
+        <v-btn
+          icon="mdi-menu"
+          :aria-label="collapsed ? 'توسيع القائمة' : 'طي القائمة'"
+          variant="text"
+          size="2.25rem"
+          @click="rail = !rail"
+        />
+      </div>
+      <v-divider class="mx-3" />
+    </template>
 
-    <v-list bg-color="transparent" density="compact">
+    <v-list
+      class="sidebar-menu"
+      :class="{ 'sidebar-menu--rail': collapsed }"
+      bg-color="transparent"
+      density="compact"
+    >
       <v-list-item
         v-for="item in items"
         :key="item.title"
         class="sidebar-link"
         color="white"
         :prepend-icon="item.icon"
-        :title="item.title"
+        :title="collapsed ? undefined : item.title"
         :aria-label="item.title"
         :to="item.to"
         @click="closeOnMobile"
@@ -94,18 +96,14 @@ function closeOnMobile() {
     </v-list>
   </v-navigation-drawer>
 
-  <v-main>
-    <v-container fluid>
+  <v-main class="workspace">
+    <v-container class="workspace-content" fluid>
       <slot />
     </v-container>
   </v-main>
 </template>
 
 <style scoped>
-.sidebar-type {
-  font-family: Tahoma, 'Segoe UI', Arial, sans-serif;
-}
-
   .sidebar-brand {
     display: inline-flex;
     align-items: center;
@@ -119,10 +117,10 @@ function closeOnMobile() {
   flex: none;
   width: 2.25rem;
   height: 2.25rem;
-  border: 1px solid rgb(255 255 255 / 32%);
+  border: 1px solid rgb(175 201 255 / 30%);
   border-radius: 0.625rem;
-  background: linear-gradient(145deg, rgb(255 255 255 / 22%), rgb(25 35 104 / 24%));
-  color: #f5f6ff;
+  background: linear-gradient(145deg, #4768bb, #243d73);
+  color: #f5f8ff;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 14%), 0 2px 6px rgb(25 35 104 / 24%);
 }
 
@@ -132,22 +130,54 @@ function closeOnMobile() {
   line-height: 1.6;
 }
 
-  .sidebar-link.v-list-item--active {
-    border-right: 4px solid #fff;
-  }
+.sidebar-menu {
+  --v-list-prepend-gap: 12px;
+  padding: 0.75rem 0.375rem;
+}
 
-  .sidebar-link :deep(.v-list-item-title) {
-    font-size: 1rem; 
-    font-weight: 500;
-    letter-spacing: normal;
-    line-height: 1.5;
-  }
+.sidebar-menu--rail {
+  --v-list-prepend-gap: 0px;
+}
+
+.sidebar-menu--rail .sidebar-link {
+  display: flex;
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.sidebar-link {
+  min-height: 2.75rem;
+  margin-block-end: 0.25rem;
+  border-radius: 0.625rem;
+}
+
+.sidebar-link.v-list-item--active {
+  background-color: #263c65;
+}
+
+.sidebar-link :deep(.v-list-item-title) {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  line-height: 1.5;
+}
 
   .sidebar-link :deep(.v-list-item__prepend > .v-icon) {
     margin-inline-end: 0; /* إلغاء الهامش الافتراضي */
   }
 
-  .sidebar-link :deep(.v-list-item__spacer) {
-    width: 12px !important; /* هذا هو الفاصل الفعلي، الافتراضي 32px */
-  }
+.workspace {
+  min-width: 0;
+  background: #f3f6fb;
+}
+
+.workspace-content {
+  padding: clamp(0.875rem, 2.6vw, 2rem);
+}
+
+.workspace :deep(h1.text-h5) {
+  color: #172746;
+  font-size: clamp(1.375rem, 2.5vw, 1.875rem) !important;
+  font-weight: 700 !important;
+}
 </style>

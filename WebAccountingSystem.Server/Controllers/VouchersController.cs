@@ -2,6 +2,7 @@ using AccountingSystem.DTOs;
 using AccountingSystem.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using WebAccountingSystem.Server.DTOs.VouchersDTOs;
 
 namespace AccountingSystem.Controllers
 {
@@ -22,6 +23,14 @@ namespace AccountingSystem.Controllers
         {
             var result = await _voucherService.GetAllVouchersAsync(cancellationToken);
             return Ok(result);
+        }
+
+        [Authorize]
+        [HttpGet("GetPaged")]
+        public async Task<IActionResult> GetPaged([FromQuery] VoucherFilterDto filter, CancellationToken cancellationToken)
+        {
+            filter.CancellationToken = cancellationToken;
+            return Ok(await _voucherService.GetPagedVouchersAsync(filter));
         }
 
         [HttpGet("{id:guid}")]

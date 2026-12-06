@@ -1,9 +1,11 @@
 ﻿using AccountingSystem.Entities;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace AccountingSystem.Data
 {
-    public class AccountantDbContext : DbContext
+    public class AccountantDbContext : IdentityDbContext<Employee, IdentityRole<Guid>, Guid>
     {
         public AccountantDbContext(DbContextOptions<AccountantDbContext> options) : base(options)
         {
@@ -16,11 +18,12 @@ namespace AccountingSystem.Data
         public DbSet<AccountsTree> AccountTrees { get; set; }
         public DbSet<Employee> Employees { get; set; }
         public DbSet<Group> Groups { get; set; }
-        public DbSet<Role> Roles { get; set; }
+        public DbSet<Role> AppRoles { get; set; }
         public DbSet<GroupRole> GroupRoles { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            base.OnModelCreating(modelBuilder);
             modelBuilder.Model.GetEntityTypes()
                 .SelectMany(e => e.GetProperties())
                 .Where(p => p.Name == "Notes" && p.ClrType == typeof(string))

@@ -1,0 +1,4 @@
+:root {
+  --v-font-body: 'Noto Kufi Arabic', Tahoma, 'Segoe UI', Arial, sans-serif;
+  --v-font-heading: var(--v-font-body);
+}

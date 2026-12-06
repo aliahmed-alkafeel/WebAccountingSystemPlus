@@ -2,6 +2,7 @@ using AccountingSystem.DTOs;
 using AccountingSystem.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using WebAccountingSystem.Server.DTOs.CurrencyDTOs;
 
 namespace AccountingSystem.Controllers
 {
@@ -22,6 +23,14 @@ namespace AccountingSystem.Controllers
         {
             var result = await _currencyService.GetAllCurrenciesAsync(cancellationToken);
             return Ok(result);
+        }
+
+        [Authorize]
+        [HttpGet("GetPaged")]
+        public async Task<IActionResult> GetPaged([FromQuery] CurrencyFilterDto filter, CancellationToken cancellationToken)
+        {
+            filter.CancellationToken = cancellationToken;
+            return Ok(await _currencyService.GetPagedCurrenciesAsync(filter));
         }
 
         [HttpGet("{id:guid}")]

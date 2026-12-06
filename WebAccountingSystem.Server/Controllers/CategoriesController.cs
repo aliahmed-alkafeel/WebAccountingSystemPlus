@@ -1,6 +1,7 @@
 using AccountingSystem.DTOs;
 using AccountingSystem.Services.Interfaces;
 using Microsoft.AspNetCore.Mvc;
+using WebAccountingSystem.Server.DTOs.CategoryDTOs;
 
 namespace AccountingSystem.Controllers
 {
@@ -20,6 +21,13 @@ namespace AccountingSystem.Controllers
         {
             var result = await _categoryService.GetAllCategoriesAsync(cancellationToken);
             return Ok(result);
+        }
+
+        [HttpGet("GetPaged")]
+        public async Task<IActionResult> GetPaged([FromQuery] CategoryFilterDto filter, CancellationToken cancellationToken)
+        {
+            filter.CancellationToken = cancellationToken;
+            return Ok(await _categoryService.GetPagedCategoriesAsync(filter));
         }
 
         [HttpGet("{id:guid}")]

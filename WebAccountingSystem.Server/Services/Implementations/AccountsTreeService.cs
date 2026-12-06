@@ -11,6 +11,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
+using WebAccountingSystem.Server.DTOs;
+using WebAccountingSystem.Server.DTOs.AccountsTreeDTOs;
+using WebAccountingSystem.Server.Extensions;
+
 namespace AccountingSystem.Services.Implementations
 {
     public class AccountsTreesService : IAccountsTreeService
@@ -22,6 +26,42 @@ namespace AccountingSystem.Services.Implementations
         {
             _unitOfWork = unitOfWork;
             _logger = logger;
+        }
+
+        public Task<PagedResultDto<AccountsTreeDto, AccountsTreeFilterDto>> GetPagedAccountsAsync(AccountsTreeFilterDto filter)
+        {
+            var query = _unitOfWork.Repository<AccountsTree>().NoTrackingSelect();
+
+            if (filter.Search?.Trim() is { Length: > 0 } search)
+                query = query.Where(account => account.AccountCode.Contains(search) || account.AccountName.Contains(search));
+            if (filter.IsActive is bool isActive)
+                query = query.Where(account => account.IsActive == isActive);
+            if (filter.IsLeaf is bool isLeaf)
+                query = query.Where(account => account.IsLeaf == isLeaf);
+
+            var ordered = filter.Sort switch
+            {
+                "accountCode_asc" => query.OrderBy(account => account.AccountCode),
+                "accountName_asc" => query.OrderBy(account => account.AccountName),
+                "accountName_desc" => query.OrderByDescending(account => account.AccountName),
+                _ => query.OrderByDescending(account => account.AccountCode)
+            };
+
+            return ordered.ThenBy(account => account.Id).ToPagedResultAsync(filter, account => new AccountsTreeDto
+            {
+                Id = account.Id,
+                ParentGuid = account.ParentGuid,
+                AccountCode = account.AccountCode,
+                AccountName = account.AccountName,
+                IsLeaf = account.IsLeaf,
+                IsActive = account.IsActive,
+                Notes = account.Notes,
+                Parent = account.Parent == null ? null : new AccountsTreeDto
+                {
+                    Id = account.Parent.Id,
+                    AccountName = account.Parent.AccountName
+                }
+            });
         }
 
         public async Task<List<AccountsTreeDto>> GetAllAccountsAsync(CancellationToken cancellationToken = default)

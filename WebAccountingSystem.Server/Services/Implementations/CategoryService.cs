@@ -11,6 +11,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
+using WebAccountingSystem.Server.DTOs;
+using WebAccountingSystem.Server.DTOs.CategoryDTOs;
+using WebAccountingSystem.Server.Extensions;
+
 namespace AccountingSystem.Services.Implementations
 {
     public class CategoryService : ICategoryService
@@ -22,6 +26,32 @@ namespace AccountingSystem.Services.Implementations
         {
             _unitOfWork = unitOfWork;
             _logger = logger;
+        }
+
+        public Task<PagedResultDto<CategoryDto, CategoryFilterDto>> GetPagedCategoriesAsync(CategoryFilterDto filter)
+        {
+            var query = _unitOfWork.Repository<Category>().NoTrackingSelect();
+
+            if (filter.Search?.Trim() is { Length: > 0 } search)
+                query = query.Where(category => category.Name.Contains(search));
+            if (filter.IsActive is bool isActive)
+                query = query.Where(category => category.IsActive == isActive);
+
+            var ordered = filter.Sort switch
+            {
+                "name_desc" => query.OrderByDescending(category => category.Name),
+                "notes_asc" => query.OrderBy(category => category.Notes),
+                "notes_desc" => query.OrderByDescending(category => category.Notes),
+                _ => query.OrderBy(category => category.Name)
+            };
+
+            return ordered.ThenBy(category => category.Id).ToPagedResultAsync(filter, category => new CategoryDto
+            {
+                Id = category.Id,
+                Name = category.Name,
+                IsActive = category.IsActive,
+                Notes = category.Notes
+            });
         }
 
         public async Task<List<CategoryDto>> GetAllCategoriesAsync(CancellationToken cancellationToken = default)

@@ -1,0 +1,99 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import EntitySearch from './EntitySearch.vue'
+
+export type ListFilter = {
+  key: string
+  label: string
+  type?: 'text' | 'number' | 'date' | 'boolean'
+  trueLabel?: string
+  falseLabel?: string
+}
+
+export type ListQuery = Record<string, string | number | boolean>
+
+const props = defineProps<{
+  searchLabel?: string
+  filters: ListFilter[]
+}>()
+
+const emit = defineEmits<{ apply: [query: ListQuery] }>()
+const search = ref<string | null>(null)
+const filterValues = ref<Record<string, string | number | boolean | null>>({})
+
+function applyFilters() {
+  const query: ListQuery = {}
+  const searchValue = search.value?.trim()
+  if (props.searchLabel && searchValue) query.search = searchValue
+
+  for (const { key } of props.filters) {
+    const input = filterValues.value[key]
+    const value = typeof input === 'string' ? input.trim() : input
+    if (value != null && value !== '') query[key] = value
+  }
+
+  emit('apply', query)
+}
+
+function clearFilters() {
+  search.value = null
+  filterValues.value = {}
+  emit('apply', {})
+}
+</script>
+
+<template>
+  <form v-if="searchLabel || filters.length" class="entity-filters mb-4" @submit.prevent="applyFilters">
+    <v-row align="center" density="comfortable">
+      <v-col v-if="searchLabel" cols="12" sm="6" md="3">
+        <EntitySearch v-model="search" :label="searchLabel" />
+      </v-col>
+      <v-col v-for="filter in filters" :key="filter.key" cols="12" sm="6" md="3">
+        <v-select
+          v-if="filter.type === 'boolean'"
+          v-model="filterValues[filter.key]"
+          :label="filter.label"
+          :items="[
+            { title: filter.trueLabel ?? 'نعم', value: true },
+            { title: filter.falseLabel ?? 'لا', value: false },
+          ]"
+          density="compact"
+          variant="outlined"
+          clearable
+          hide-details
+        />
+        <v-text-field
+          v-else
+          v-model="filterValues[filter.key]"
+          :label="filter.label"
+          :type="filter.type ?? 'text'"
+          :step="filter.type === 'number' ? 'any' : undefined"
+          density="compact"
+          variant="outlined"
+          clearable
+          hide-details
+        />
+      </v-col>
+      <v-col cols="12" md="auto" class="d-flex flex-wrap ga-2">
+        <v-btn type="button" color="#3f4f6b" rounded="lg" variant="text" @click="clearFilters">
+          مسح الفلاتر
+        </v-btn>
+        <v-btn type="submit" color="#4058bd" rounded="lg" variant="flat">بحث</v-btn>
+      </v-col>
+    </v-row>
+  </form>
+</template>
+
+<style scoped>
+.entity-filters {
+  padding: clamp(0.75rem, 1.8vw, 1.125rem);
+  border: 1px solid #dce4ef;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.entity-filters :deep(.v-field) {
+  border-radius: 0.625rem;
+  background: #f8fafd;
+}
+</style>

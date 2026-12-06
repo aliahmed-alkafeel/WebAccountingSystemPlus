@@ -11,6 +11,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
+using WebAccountingSystem.Server.DTOs;
+using WebAccountingSystem.Server.DTOs.CurrencyDTOs;
+using WebAccountingSystem.Server.Extensions;
+
 namespace AccountingSystem.Services.Implementations
 {
     public class CurrencyService : ICurrencyService
@@ -22,6 +26,39 @@ namespace AccountingSystem.Services.Implementations
         {
             _unitOfWork = unitOfWork;
             _logger = logger;
+        }
+
+        public Task<PagedResultDto<CurrencyDto, CurrencyFilterDto>> GetPagedCurrenciesAsync(CurrencyFilterDto filter)
+        {
+            var query = _unitOfWork.Repository<Currency>().NoTrackingSelect();
+
+            if (filter.Search?.Trim() is { Length: > 0 } search)
+                query = query.Where(currency => currency.CurrencyName.Contains(search) || currency.CurrencySymbol.Contains(search));
+            if (filter.IsActive is bool isActive)
+                query = query.Where(currency => currency.IsActive == isActive);
+            if (filter.IsMain is bool isMain)
+                query = query.Where(currency => currency.IsMain == isMain);
+
+            var ordered = filter.Sort switch
+            {
+                "currencyName_desc" => query.OrderByDescending(currency => currency.CurrencyName),
+                "currencySymbol_asc" => query.OrderBy(currency => currency.CurrencySymbol),
+                "currencySymbol_desc" => query.OrderByDescending(currency => currency.CurrencySymbol),
+                "currencyEqual_asc" => query.OrderBy(currency => currency.CurrencyEqual),
+                "currencyEqual_desc" => query.OrderByDescending(currency => currency.CurrencyEqual),
+                _ => query.OrderBy(currency => currency.CurrencyName)
+            };
+
+            return ordered.ThenBy(currency => currency.Id).ToPagedResultAsync(filter, currency => new CurrencyDto
+            {
+                Id = currency.Id,
+                CurrencyName = currency.CurrencyName,
+                CurrencySymbol = currency.CurrencySymbol,
+                CurrencyEqual = currency.CurrencyEqual,
+                IsMain = currency.IsMain,
+                IsActive = currency.IsActive,
+                Notes = currency.Notes
+            });
         }
 
         public async Task<List<CurrencyDto>> GetAllCurrenciesAsync(CancellationToken cancellationToken = default)

@@ -1,7 +1,9 @@
 using AccountingSystem.DTOs;
+using AccountingSystem.Services.Implementations;
 using AccountingSystem.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using WebAccountingSystem.Server.DTOs.ItemDTOs;
 
 namespace AccountingSystem.Controllers
 {
@@ -16,7 +18,7 @@ namespace AccountingSystem.Controllers
             _itemService = itemService;
         }
 
-        [Authorize]
+        //[Authorize]
         [HttpGet]
         public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
         {
@@ -24,6 +26,20 @@ namespace AccountingSystem.Controllers
             return Ok(result);
         }
 
+        [HttpGet("GetPaged")]
+        public async Task<IActionResult> GetPaged([FromQuery] ItemFilterDto filter)
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ModelState);
+            }
+
+            filter.CancellationToken = HttpContext.RequestAborted;
+
+            var dto = await _itemService.GetPagedItemsAsync(filter);
+
+            return Ok(dto);
+        }
         [HttpGet("{id:guid}")]
         public async Task<IActionResult> GetById(
             [FromRoute] Guid id,

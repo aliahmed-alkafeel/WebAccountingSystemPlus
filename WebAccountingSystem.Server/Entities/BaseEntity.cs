@@ -24,6 +24,6 @@ namespace AccountingSystem.Entities
         public Guid? DeletedById { get; set; }
 
         public DateTime? DeletedAt { get; set; }
-        public string Notes { get; set; } = null!;
+        public string Notes { get; set; } = string.Empty;
     }
 }

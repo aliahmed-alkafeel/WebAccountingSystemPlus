@@ -1,36 +1,28 @@
 <script setup lang="ts">
-import axios from 'axios'
-import { onMounted, ref } from 'vue'
-import CategoryRow from '../components/CategoryRow.vue'
+import { ref } from 'vue'
+import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
+import EntityList, { type Column } from '../components/EntityList.vue'
+import { formatStatus } from '../components/entityListFormat'
 
-interface Category {
-  id: string
-  name: string
-}
+const query = ref<ListQuery>({})
+const filters: ListFilter[] = [
+  { key: 'isActive', label: 'الحالة', type: 'boolean', trueLabel: 'فعّال', falseLabel: 'غير فعّال' },
+]
 
-const categories = ref<Category[]>([])
-const error = ref('')
-
-onMounted(async () => {
-  try {
-const { data } = await axios.get<Category[]>('/api/categories', {
-  headers: { Accept: 'application/json' },
-})
-
-categories.value = data
-  } catch {
-    error.value = 'تعذّر تحميل الأصناف'
-  }
-})</script>
+const columns: Column[] = [
+  { key: 'name', title: 'اسم الصنف', width: 35 },
+  {
+    key: 'isActive', title: 'الحالة', width: 18, sortable: false,
+    value: row => formatStatus(row.isActive),
+  },
+  { key: 'notes', title: 'الملاحظات' },
+]
+</script>
 
 <template>
-  <h1>الأصناف</h1>
-
-  <p v-if="error">{{ error }}</p>
-
-  <ul v-else>
-    <CategoryRow v-for="category in categories"
-                 :key="category.id"
-                 :name="category.name" />
-  </ul>
+  <section>
+    <h1 class="text-h5 mb-4">الأصناف</h1>
+    <EntityFilters search-label="اسم الصنف" :filters="filters" @apply="query = $event" />
+    <EntityList endpoint="/api/categories/GetPaged" :columns="columns" :query="query" ></EntityList>
+  </section>
 </template>
