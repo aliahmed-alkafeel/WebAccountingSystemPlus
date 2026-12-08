@@ -1,8 +1,10 @@
 using AccountingSystem.DTOs;
 using AccountingSystem.Services.Interfaces;
+using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WebAccountingSystem.Server.DTOs.EmployeeDTOs;
+using WebAccountingSystem.Server.Validators;
 
 namespace AccountingSystem.Controllers
 {
@@ -27,9 +29,16 @@ namespace AccountingSystem.Controllers
 
         [Authorize]
         [HttpGet("GetPaged")]
-        public async Task<IActionResult> GetPaged([FromQuery] EmployeeFilterDto filter, CancellationToken cancellationToken)
+        public async Task<IActionResult> GetPaged(
+            [FromQuery] EmployeeFilterDto filter,
+            [FromServices] IValidator<EmployeeFilterDto> validator)
         {
-            filter.CancellationToken = cancellationToken;
+            var result = await validator.ValidateAsync(filter, filter.CancellationToken);
+            if (!result.IsValid)
+            {
+                return this.InvalidRequest(result);
+            }
+
             return Ok(await _employeeService.GetPagedEmployeesAsync(filter));
         }
 
@@ -43,17 +52,36 @@ namespace AccountingSystem.Controllers
         }
 
         [HttpPost]
-        public async Task<IActionResult> Create([FromBody] CreateEmployeeDto model)
+        public async Task<IActionResult> Create(
+            [FromBody] CreateEmployeeDto model,
+            [FromServices] IValidator<CreateEmployeeDto> validator)
         {
+            var result = await validator.ValidateAsync(model, model.CancellationToken);
+            if (!result.IsValid)
+            {
+                return this.InvalidRequest(result);
+            }
+
             var employee = await _employeeService.CreateEmployeeAsync(model);
+            if(employee == null)
+            {
+                return BadRequest("تعذر إنشاء الموظف.");
+            }
             return CreatedAtAction(nameof(GetById), new { id = employee.Id }, employee);
         }
 
         [HttpPut("{id:guid}")]
         public async Task<IActionResult> Update(
             [FromRoute] Guid id,
-            [FromBody] UpdateEmployeeDto model)
+            [FromBody] UpdateEmployeeDto model,
+            [FromServices] IValidator<UpdateEmployeeDto> validator)
         {
+            var result = await validator.ValidateUpdateAsync(model, id);
+            if (!result.IsValid)
+            {
+                return this.InvalidRequest(result);
+            }
+
             await _employeeService.UpdateEmployeeAsync(model);
             return NoContent();
         }

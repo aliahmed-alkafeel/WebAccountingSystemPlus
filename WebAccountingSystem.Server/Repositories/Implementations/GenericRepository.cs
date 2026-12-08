@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 
 namespace Data.Repositories.Implementations
 {
-    public class GenericRepository<T> : IGenericRepository<T> where T : BaseEntity
+    public class GenericRepository<T> : IGenericRepository<T> where T : class,IBaseEntity
     {
         private readonly DbSet<T> _dbSet;
         private Guid? userId;

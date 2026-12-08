@@ -8,7 +8,7 @@ using AccountingSystem.Entities;
 
 namespace Data.Repositories.Interfaces
 {
-    public interface IGenericRepository<T> where T : BaseEntity
+    public interface IGenericRepository<T> where T : IBaseEntity
     {
         IQueryable<T> Select(DeletedStatus status = DeletedStatus.NotDeleted);
         IQueryable<T> NoTrackingSelect(DeletedStatus status = DeletedStatus.NotDeleted);

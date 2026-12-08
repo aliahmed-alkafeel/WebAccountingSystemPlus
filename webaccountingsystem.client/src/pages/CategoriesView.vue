@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
 import EntityList, { type Column } from '../components/EntityList.vue'
+import InsertEntity from '../components/shared/InsertEntity.vue'
 import { formatStatus } from '../components/entityListFormat'
 
 const query = ref<ListQuery>({})
@@ -22,6 +23,7 @@ const columns: Column[] = [
 <template>
   <section>
     <h1 class="text-h5 mb-4">الأصناف</h1>
+    <InsertEntity></InsertEntity>
     <EntityFilters search-label="اسم الصنف" :filters="filters" @apply="query = $event" />
     <EntityList endpoint="/api/categories/GetPaged" :columns="columns" :query="query" ></EntityList>
   </section>

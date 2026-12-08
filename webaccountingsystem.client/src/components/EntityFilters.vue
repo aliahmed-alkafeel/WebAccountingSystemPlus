@@ -53,6 +53,7 @@ function clearFilters() {
           v-if="filter.type === 'boolean'"
           v-model="filterValues[filter.key]"
           :label="filter.label"
+          color="primary"
           :items="[
             { title: filter.trueLabel ?? 'نعم', value: true },
             { title: filter.falseLabel ?? 'لا', value: false },
@@ -66,6 +67,7 @@ function clearFilters() {
           v-else
           v-model="filterValues[filter.key]"
           :label="filter.label"
+          color="primary"
           :type="filter.type ?? 'text'"
           :step="filter.type === 'number' ? 'any' : undefined"
           density="compact"
@@ -75,10 +77,10 @@ function clearFilters() {
         />
       </v-col>
       <v-col cols="12" md="auto" class="d-flex flex-wrap ga-2">
-        <v-btn type="button" color="#3f4f6b" rounded="lg" variant="text" @click="clearFilters">
+        <v-btn type="button" color="secondary" rounded="lg" variant="text" @click="clearFilters">
           مسح الفلاتر
         </v-btn>
-        <v-btn type="submit" color="#4058bd" rounded="lg" variant="flat">بحث</v-btn>
+        <v-btn type="submit" color="primary" rounded="lg" variant="flat">بحث</v-btn>
       </v-col>
     </v-row>
   </form>
@@ -87,13 +89,13 @@ function clearFilters() {
 <style scoped>
 .entity-filters {
   padding: clamp(0.75rem, 1.8vw, 1.125rem);
-  border: 1px solid #dce4ef;
+  border: 1px solid rgb(var(--v-theme-outline));
   border-radius: 1rem;
-  background: #fff;
+  background: rgb(var(--v-theme-surface));
 }
 
 .entity-filters :deep(.v-field) {
   border-radius: 0.625rem;
-  background: #f8fafd;
+  background: rgb(var(--v-theme-surface-muted));
 }
 </style>

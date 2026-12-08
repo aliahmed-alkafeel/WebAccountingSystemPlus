@@ -13,10 +13,10 @@ namespace AccountingSystem.Data
             using (var scope = services.CreateScope())
             {
                 var context = scope.ServiceProvider.GetRequiredService<AccountantDbContext>();
-                var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<Employee>>();
+                var userManager = scope.ServiceProvider.GetRequiredService<UserManager<Employee>>();
                 var adminId = Guid.NewGuid();
                 var now = DateTime.Now;
-                var existingRoles = await context.Roles.Select(r => r.RoleName).ToListAsync();
+                var existingRoles = await context.AppRoles.Select(r => r.RoleName).ToListAsync();
                 var rolesToAdd = UserRole.All
                     .Where(r => !existingRoles.Contains(r)).Select(r => new Role
                 {
@@ -26,7 +26,7 @@ namespace AccountingSystem.Data
                 }).ToList();
                 if (rolesToAdd.Count > 0)
                 {
-                    await context.Roles.AddRangeAsync(rolesToAdd);
+                    await context.AppRoles.AddRangeAsync(rolesToAdd);
                     await context.SaveChangesAsync();
                 }
 
@@ -72,32 +72,29 @@ namespace AccountingSystem.Data
                     await context.SaveChangesAsync();
                 }
 
-                var admin = await context.Employees.FirstOrDefaultAsync(e => e.Username == "admin");
+                var admin = await context.Employees.FirstOrDefaultAsync(e => e.UserName == "admin");
                 if (admin is null)
                 {
                     admin = new Employee
                     {
                         Id = adminId,
                         GroupGuid = adminGroup.Id,
-                        Username = "admin",
+                        UserName = "admin",
                         Email = "ali3993100@gmail.com",
                         FirstName = "مدير",
                         LastName = "النظام",
                         PhoneNumber = "02893928934",
                         EmployeeStartingDate = now,
-                        Password = "admin",
                         CreatedById = adminId,
                         CreatedAt = now
                     };
-                    admin.PasswordHash = passwordHasher.HashPassword(admin, "admin");
-                    await context.Employees.AddAsync(admin);
+                    await userManager.CreateAsync(admin, "admin");
                 }
                 else
                 {
                     admin.ModifiedDate = DateTime.Now;
                     admin.ModifiedById = admin.Id;
                 }
-
 
                 return await context.SaveChangesAsync() > 0;
             }

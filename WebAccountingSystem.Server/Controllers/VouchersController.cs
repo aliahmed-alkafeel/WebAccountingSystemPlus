@@ -1,8 +1,10 @@
 using AccountingSystem.DTOs;
 using AccountingSystem.Services.Interfaces;
+using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WebAccountingSystem.Server.DTOs.VouchersDTOs;
+using WebAccountingSystem.Server.Validators;
 
 namespace AccountingSystem.Controllers
 {
@@ -27,9 +29,16 @@ namespace AccountingSystem.Controllers
 
         [Authorize]
         [HttpGet("GetPaged")]
-        public async Task<IActionResult> GetPaged([FromQuery] VoucherFilterDto filter, CancellationToken cancellationToken)
+        public async Task<IActionResult> GetPaged(
+            [FromQuery] VoucherFilterDto filter,
+            [FromServices] IValidator<VoucherFilterDto> validator)
         {
-            filter.CancellationToken = cancellationToken;
+            var result = await validator.ValidateAsync(filter, filter.CancellationToken);
+            if (!result.IsValid)
+            {
+                return this.InvalidRequest(result);
+            }
+
             return Ok(await _voucherService.GetPagedVouchersAsync(filter));
         }
 
@@ -42,8 +51,16 @@ namespace AccountingSystem.Controllers
         }
 
         [HttpPost]
-        public async Task<IActionResult> Create([FromBody] CreateVoucherDto model)
+        public async Task<IActionResult> Create(
+            [FromBody] CreateVoucherDto model,
+            [FromServices] IValidator<CreateVoucherDto> validator)
         {
+            var result = await validator.ValidateAsync(model, model.CancellationToken);
+            if (!result.IsValid)
+            {
+                return this.InvalidRequest(result);
+            }
+
             var voucher = await _voucherService.CreateVoucherAsync(model);
             return CreatedAtAction(nameof(GetById), new { id = voucher.Id }, voucher);
         }
@@ -51,8 +68,15 @@ namespace AccountingSystem.Controllers
         [HttpPut("{id:guid}")]
         public async Task<IActionResult> Update(
             [FromRoute] Guid id,
-            [FromBody] UpdateVoucherDto model)
+            [FromBody] UpdateVoucherDto model,
+            [FromServices] IValidator<UpdateVoucherDto> validator)
         {
+            var result = await validator.ValidateUpdateAsync(model, id);
+            if (!result.IsValid)
+            {
+                return this.InvalidRequest(result);
+            }
+
             await _voucherService.UpdateVoucherAsync(model);
             return NoContent();
         }

@@ -17,13 +17,13 @@ namespace AccountingSystem.DTOs
 
         public string Email { get; set; } = null!;
 
-        public string Username { get; set; } = null!;
+        public string UserName { get; set; } = null!;
 
         public string Password { get; set; } = null!;
         public GroupDto Group { get; set; } = null!;
 
         public string FullName => $"{FirstName} {LastName}".Trim();
 
-        public string GroupName => Group?.GroupName;
+        public string GroupName => Group?.GroupName!;
     }
 }

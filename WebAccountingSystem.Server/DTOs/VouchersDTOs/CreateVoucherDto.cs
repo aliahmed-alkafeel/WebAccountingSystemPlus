@@ -12,7 +12,7 @@ namespace AccountingSystem.DTOs
     {
         public Guid? AccountTreeGuid { get; set; }
         public string VoucherType { get; set; } = null!;
-        public decimal? Amount { get; set; }
+        public int? Amount { get; set; }
         public Guid CurrencyGuid { get; set; }
     }
 }

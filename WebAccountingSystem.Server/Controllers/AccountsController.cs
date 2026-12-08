@@ -1,8 +1,10 @@
 using AccountingSystem.DTOs;
 using AccountingSystem.Services.Interfaces;
+using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WebAccountingSystem.Server.DTOs.AccountsTreeDTOs;
+using WebAccountingSystem.Server.Validators;
 
 namespace AccountingSystem.Controllers
 {
@@ -27,9 +29,16 @@ namespace AccountingSystem.Controllers
 
         [Authorize]
         [HttpGet("GetPaged")]
-        public async Task<IActionResult> GetPaged([FromQuery] AccountsTreeFilterDto filter, CancellationToken cancellationToken)
+        public async Task<IActionResult> GetPaged(
+            [FromQuery] AccountsTreeFilterDto filter,
+            [FromServices] IValidator<AccountsTreeFilterDto> validator)
         {
-            filter.CancellationToken = cancellationToken;
+            var result = await validator.ValidateAsync(filter, filter.CancellationToken);
+            if (!result.IsValid)
+            {
+                return this.InvalidRequest(result);
+            }
+
             return Ok(await _accountsTreeService.GetPagedAccountsAsync(filter));
         }
 
@@ -42,8 +51,16 @@ namespace AccountingSystem.Controllers
         }
 
         [HttpPost]
-        public async Task<IActionResult> Create([FromBody] CreateAccountsTreeDto model)
+        public async Task<IActionResult> Create(
+            [FromBody] CreateAccountsTreeDto model,
+            [FromServices] IValidator<CreateAccountsTreeDto> validator)
         {
+            var result = await validator.ValidateAsync(model, model.CancellationToken);
+            if (!result.IsValid)
+            {
+                return this.InvalidRequest(result);
+            }
+
             var account = await _accountsTreeService.CreateAccountAsync(model);
             return CreatedAtAction(nameof(GetById), new { id = account.Id }, account);
         }
@@ -51,8 +68,15 @@ namespace AccountingSystem.Controllers
         [HttpPut("{id:guid}")]
         public async Task<IActionResult> Update(
             [FromRoute] Guid id,
-            [FromBody] UpdateAccountsTreeDto model)
+            [FromBody] UpdateAccountsTreeDto model,
+            [FromServices] IValidator<UpdateAccountsTreeDto> validator)
         {
+            var result = await validator.ValidateUpdateAsync(model, id);
+            if (!result.IsValid)
+            {
+                return this.InvalidRequest(result);
+            }
+
             await _accountsTreeService.UpdateAccountAsync(model);
             return NoContent();
         }

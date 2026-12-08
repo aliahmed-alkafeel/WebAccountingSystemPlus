@@ -5,7 +5,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace AccountingSystem.Entities
 {
-    public class Employee : IdentityUser<Guid>
+    public class Employee : IdentityUser<Guid>, IBaseEntity
     {
         public Guid GroupGuid { get; set; }
         public string FirstName { get; set; } = null!;
@@ -14,9 +14,9 @@ namespace AccountingSystem.Entities
         public DateTime? EmployeeEndingDate { get; set; }
         [ForeignKey(nameof(GroupGuid))]
         public Group Group { get; set; } = null!;
-        public Guid CreatedById { get; set; }
+        public Guid? CreatedById { get; set; } = Guid.Empty;
 
-        public DateTime CreatedAt { get; set; } = DateTime.Now;
+        public DateTime? CreatedAt { get; set; } = DateTime.Now;
 
         public Guid? ModifiedById { get; set; }
 

@@ -183,12 +183,14 @@ namespace AccountingSystem.Services.Implementations
                 throw new CurrencyNotFoundException(model.Id);
             }
 
+            var currencyEqual = model.IsMain ? 1m : model.CurrencyEqual;
+
             // حماية العملة الرئيسية:
             if (currency.IsMain)
             {
                 // نتحقق فقط من التغييرات الحساسة، وليس البيانات التعريفية.
                 var hasChangedProtectedData =
-                    currency.CurrencyEqual != model.CurrencyEqual ||
+                    currency.CurrencyEqual != currencyEqual ||
                     currency.IsMain != model.IsMain ||
                     currency.IsActive != model.IsActive;
 
@@ -219,7 +221,7 @@ namespace AccountingSystem.Services.Implementations
             // تغيير الاسم والرمز والملاحظات مسموح حتى للعملة الرئيسية المرتبطة بمعاملات.
             currency.CurrencyName = model.CurrencyName;
             currency.CurrencySymbol = model.CurrencySymbol;
-            currency.CurrencyEqual = model.CurrencyEqual;
+            currency.CurrencyEqual = currencyEqual;
             currency.IsMain = model.IsMain;
             currency.IsActive = model.IsActive;
             currency.Notes = model.Notes;

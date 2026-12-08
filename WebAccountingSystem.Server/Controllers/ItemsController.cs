@@ -1,9 +1,11 @@
 using AccountingSystem.DTOs;
 using AccountingSystem.Services.Implementations;
 using AccountingSystem.Services.Interfaces;
+using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WebAccountingSystem.Server.DTOs.ItemDTOs;
+using WebAccountingSystem.Server.Validators;
 
 namespace AccountingSystem.Controllers
 {
@@ -27,14 +29,15 @@ namespace AccountingSystem.Controllers
         }
 
         [HttpGet("GetPaged")]
-        public async Task<IActionResult> GetPaged([FromQuery] ItemFilterDto filter)
+        public async Task<IActionResult> GetPaged(
+            [FromQuery] ItemFilterDto filter,
+            [FromServices] IValidator<ItemFilterDto> validator)
         {
-            if (!ModelState.IsValid)
+            var result = await validator.ValidateAsync(filter, filter.CancellationToken);
+            if (!result.IsValid)
             {
-                return BadRequest(ModelState);
+                return this.InvalidRequest(result);
             }
-
-            filter.CancellationToken = HttpContext.RequestAborted;
 
             var dto = await _itemService.GetPagedItemsAsync(filter);
 
@@ -49,8 +52,16 @@ namespace AccountingSystem.Controllers
         }
 
         [HttpPost]
-        public async Task<IActionResult> Create([FromBody] CreateItemDto model)
+        public async Task<IActionResult> Create(
+            [FromBody] CreateItemDto model,
+            [FromServices] IValidator<CreateItemDto> validator)
         {
+            var result = await validator.ValidateAsync(model, model.CancellationToken);
+            if (!result.IsValid)
+            {
+                return this.InvalidRequest(result);
+            }
+
             var item = await _itemService.CreateItemAsync(model);
             return CreatedAtAction(nameof(GetById), new { id = item.Id }, item);
         }
@@ -58,8 +69,15 @@ namespace AccountingSystem.Controllers
         [HttpPut("{id:guid}")]
         public async Task<IActionResult> Update(
             [FromRoute] Guid id,
-            [FromBody] UpdateItemDto model)
+            [FromBody] UpdateItemDto model,
+            [FromServices] IValidator<UpdateItemDto> validator)
         {
+            var result = await validator.ValidateUpdateAsync(model, id);
+            if (!result.IsValid)
+            {
+                return this.InvalidRequest(result);
+            }
+
             await _itemService.UpdateItemAsync(model);
             return NoContent();
         }

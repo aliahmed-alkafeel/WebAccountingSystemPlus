@@ -7,13 +7,13 @@ using System.Threading.Tasks;
 
 namespace AccountingSystem.Entities
 {
-    public abstract class BaseEntity
+    public abstract class BaseEntity : IBaseEntity
     {
         public Guid Id { get; set; } = Guid.NewGuid();
 
-        public Guid CreatedById { get; set; }
+        public Guid? CreatedById { get; set; } = Guid.Empty;
 
-        public DateTime CreatedAt { get; set; } = DateTime.Now;
+        public DateTime? CreatedAt { get; set; } = DateTime.Now;
 
         public Guid? ModifiedById { get; set; }
 

@@ -3,7 +3,10 @@ using AccountingSystem.Exceptions.BadRequest;
 using AccountingSystem.Exceptions.NotFound;
 using AccountingSystem.Services.Interfaces;
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Identity;
 using System.Net;
+using WebAccountingSystem.Server.Exceptions;
+using WebAccountingSystem.Server.Exceptions.BadRequest;
 
 namespace AccountingSystem.Extensions
 {
@@ -28,10 +31,12 @@ namespace AccountingSystem.Extensions
                     context.Response.ContentType = "application/json";
                         context.Response.StatusCode = contextFeature.Error switch
                         {
+                            ConflictException => StatusCodes.Status409Conflict,
                             BadRequestException => StatusCodes.Status400BadRequest,
                             NotFoundException => StatusCodes.Status404NotFound,
                             _ => StatusCodes.Status500InternalServerError
                         };
+                       
                         logger.LogError($"Something went wrong: {contextFeature.Error}");
                         await context.Response.WriteAsync(new ErrorDetails()
                         {

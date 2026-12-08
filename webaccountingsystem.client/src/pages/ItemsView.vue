@@ -42,7 +42,7 @@ function itemRowProps({ item }: { item: Row }) {
 >
 
   <template #item.isActive="{ value }">
-    <v-chip :color="value === true ? 'green' : 'grey'" size="small">
+    <v-chip :color="value === true ? 'success' : 'secondary'" size="small">
       {{ value === true ? 'فعّال' : 'غير فعّال' }}
     </v-chip>
   </template>
@@ -55,11 +55,11 @@ function itemRowProps({ item }: { item: Row }) {
 }
 
 .items-table :deep(tbody tr:hover > td) {
-  background-color: #f1f5f9;
+  background-color: rgb(var(--v-theme-surface-tint));
 }
 
   .items-table :deep(tbody tr.inactive-row > td) {
-    background-color: #fef2f2;
-    color: #991b1b;
+    background-color: rgb(var(--v-theme-surface-muted));
+    color: rgb(var(--v-theme-secondary));
   }
 </style>

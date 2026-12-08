@@ -5,12 +5,18 @@ using AccountingSystem.Repositories.Implementations;
 using AccountingSystem.Repositories.Interfaces;
 using AccountingSystem.Services.Implementations;
 using AccountingSystem.Services.Interfaces;
+using FluentValidation;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using NLog;
 using RestaurantManagement.Areas.Dashboard.Services;
+using System.Text;
+using WebAccountingSystem.Server.Validators;
+using WebAccountingSystem.Server.Validators.Employees;
 
 namespace AccountingSystem.Extensions
 {
@@ -20,6 +26,9 @@ namespace AccountingSystem.Extensions
         {
 
             builder.Services.ConfigureApplicationServices();
+            builder.Services.AddAuthentication();
+            builder.Services.ConfigureIdentity();
+            builder.Services.ConfigureJWT(builder.Configuration);
             builder.Services.ConfigureCors();
             builder.Services.ConfigureIISIntegration();
             builder.Services.ConfigureSqlContext(builder.Configuration);
@@ -38,10 +47,6 @@ namespace AccountingSystem.Extensions
                         return Task.CompletedTask;
                     };
                 });
-            builder.Services.Configure<ApiBehaviorOptions>(options =>
-            {
-                //options.SuppressModelStateInvalidFilter = true;
-            });
             builder.Services.AddControllers(config =>
             {
                 config.RespectBrowserAcceptHeader = true;
@@ -55,6 +60,7 @@ namespace AccountingSystem.Extensions
             .AddXmlDataContractSerializerFormatters()
             .AddCustomCSVFormatter();
 
+            builder.Services.AddValidators();
             builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
             builder.Services.AddSingleton<ILoggerManager, LoggerManager>();
             builder.Services.AddSingleton<IHttpContextAccessor, HttpContextAccessor>();
@@ -73,7 +79,45 @@ namespace AccountingSystem.Extensions
             services.AddScoped<IEmployeeService, EmployeeService>();
             services.AddScoped<IGroupService, GroupService>();
         }
+        public static void ConfigureIdentity(this IServiceCollection services)
+        {
+            services.AddIdentity<Employee, IdentityRole<Guid>>(o =>
+            {
+                o.Password.RequireDigit = true;
+                o.Password.RequireLowercase = false;
+                o.Password.RequireUppercase = false;
+                o.Password.RequireNonAlphanumeric = false;
+                o.Password.RequiredLength = 6;
+                o.User.RequireUniqueEmail = true;
+             
+            })
+            .AddEntityFrameworkStores<AccountantDbContext>()
+            .AddErrorDescriber<ArabicIdentityErrorDescriber>()
+            .AddDefaultTokenProviders();
+        }
+        public static void ConfigureJWT(this IServiceCollection services, IConfiguration configuration)
+        {
+            var jwtSettings = configuration.GetSection("JwtSettings");
+            var secretKey = Environment.GetEnvironmentVariable("SECRET");
+            services.AddAuthentication(opt =>
+            {
+                opt.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+                opt.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+            }).AddJwtBearer(opt =>
+            {
+                opt.TokenValidationParameters = new Microsoft.IdentityModel.Tokens.TokenValidationParameters
+                {
+                    ValidateIssuer = true,
+                    ValidateAudience = true,
+                    ValidateLifetime = true,
+                    ValidateIssuerSigningKey = true,
+                    ValidIssuer = jwtSettings["validIssuer"],
+                    ValidAudience = jwtSettings["validAudience"],
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey))
 
+                };
+            });
+        }
         private static void ConfigureCors(this IServiceCollection services) =>
         services.AddCors(options =>
         {
@@ -91,6 +135,17 @@ namespace AccountingSystem.Extensions
         public static IMvcBuilder AddCustomCSVFormatter(this IMvcBuilder builder) =>
          builder.AddMvcOptions(config => config.OutputFormatters.Add(new
          CsvOutputFormatter()));
-
+        public static void AddValidators(this IServiceCollection services)
+        {
+            services.AddValidatorsFromAssemblyContaining<CreateEmployeeValidator>();
+            services.PostConfigure<MvcOptions>(options =>
+            {
+                options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+            });
+            services.PostConfigure<ApiBehaviorOptions>(options =>
+            {
+                options.InvalidModelStateResponseFactory = RequestValidation.InvalidBindingResponse;
+            });
+        }
     }
 }

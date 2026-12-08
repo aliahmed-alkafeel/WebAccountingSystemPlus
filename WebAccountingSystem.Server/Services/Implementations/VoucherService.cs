@@ -44,7 +44,7 @@ namespace AccountingSystem.Services.Implementations
                 query = query.Where(voucher => voucher.VoucherNumber.Contains(search) || voucher.AccountTree.AccountName.Contains(search));
             if (filter.VoucherType?.Trim() is { Length: > 0 } voucherType)
                 query = query.Where(voucher => voucher.VoucherType.Contains(voucherType));
-            if (filter.MinAmount is decimal minAmount)
+            if (filter.MinAmount is int minAmount)
                 query = query.Where(voucher => voucher.Amount >= minAmount);
             if (filter.FromDate?.Date is DateTime fromDate)
                 query = query.Where(voucher => voucher.Date >= fromDate);

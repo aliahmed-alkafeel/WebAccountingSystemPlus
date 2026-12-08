@@ -16,6 +16,6 @@ namespace AccountingSystem.DTOs
         public Guid CurrencyGuid { get; set; }
         public decimal CurrencyEqualValue { get; set; }
         public DateTime Date { get; set; } = DateTime.Now;
-        public ICollection<BillItemDto> BillItems { get; set; } = new HashSet<BillItemDto>();
+        public ICollection<CreateBillItemDto> BillItems { get; set; } = new HashSet<CreateBillItemDto>();
     }
 }

@@ -185,10 +185,10 @@ onUnmounted(() => request?.abort())
 
 <style scoped>
 .entity-table-card {
-  border-color: #dce4ef;
+  border-color: rgb(var(--v-theme-outline));
   border-radius: 1rem;
-  background: #fff;
-  box-shadow: 0 8px 24px rgb(20 36 66 / 5%);
+  background: rgb(var(--v-theme-surface));
+  box-shadow: 0 8px 24px rgba(var(--v-theme-shadow), 0.06);
 }
 
 .data-table :deep(.v-table__wrapper) {
@@ -200,8 +200,8 @@ onUnmounted(() => request?.abort())
 }
 
 .data-table :deep(.v-table__wrapper > table > thead > tr > th) {
-  background: #f1f5fb;
-  color: #243756;
+  background: rgb(var(--v-theme-surface-tint));
+  color: rgb(var(--v-theme-on-surface));
   font-weight: 700;
 }
 
@@ -217,6 +217,6 @@ onUnmounted(() => request?.abort())
 .data-table :deep(.v-data-table-footer) {
   justify-content: center;
   padding-block: 0.5rem;
-  border-block-start: 1px solid #e7edf5;
+  border-block-start: 1px solid rgb(var(--v-theme-outline));
 }
 </style>

@@ -25,7 +25,7 @@ function closeOnMobile() {
 </script>
 
 <template>
-  <v-app-bar v-if="mobile" color="#142442" density="compact" elevation="0">
+  <v-app-bar v-if="mobile" color="navigation" density="compact" elevation="0">
     <v-app-bar-nav-icon
       aria-label="فتح أو إغلاق قائمة التنقل"
       aria-controls="app-sidebar"
@@ -46,7 +46,7 @@ function closeOnMobile() {
     id="app-sidebar"
     v-model="drawer"
     aria-label="القائمة الرئيسية"
-    color="#142442"
+    color="navigation"
     location="right"
     mobile-breakpoint="md"
     :permanent="!mobile"
@@ -86,7 +86,7 @@ function closeOnMobile() {
         v-for="item in items"
         :key="item.title"
         class="sidebar-link"
-        color="white"
+        color="accent"
         :prepend-icon="item.icon"
         :title="collapsed ? undefined : item.title"
         :aria-label="item.title"
@@ -117,11 +117,20 @@ function closeOnMobile() {
   flex: none;
   width: 2.25rem;
   height: 2.25rem;
-  border: 1px solid rgb(175 201 255 / 30%);
+  border: 1px solid rgba(var(--v-theme-accent), 0.24);
   border-radius: 0.625rem;
-  background: linear-gradient(145deg, #4768bb, #243d73);
-  color: #f5f8ff;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 14%), 0 2px 6px rgb(25 35 104 / 24%);
+  background: linear-gradient(
+    145deg,
+    rgb(var(--v-theme-navigation-active)),
+    rgb(var(--v-theme-navigation))
+  );
+  color: rgb(var(--v-theme-accent));
+  box-shadow: inset 0 1px 0 rgba(var(--v-theme-surface), 0.5),
+    0 2px 6px rgba(var(--v-theme-shadow), 0.14);
+}
+
+#app-sidebar {
+  border-color: rgb(var(--v-theme-outline));
 }
 
 .sidebar-title {
@@ -152,7 +161,7 @@ function closeOnMobile() {
 }
 
 .sidebar-link.v-list-item--active {
-  background-color: #263c65;
+  background-color: rgb(var(--v-theme-navigation-active));
 }
 
 .sidebar-link :deep(.v-list-item-title) {
@@ -168,7 +177,7 @@ function closeOnMobile() {
 
 .workspace {
   min-width: 0;
-  background: #f3f6fb;
+  background: rgb(var(--v-theme-background));
 }
 
 .workspace-content {
@@ -176,7 +185,7 @@ function closeOnMobile() {
 }
 
 .workspace :deep(h1.text-h5) {
-  color: #172746;
+  color: rgb(var(--v-theme-on-background));
   font-size: clamp(1.375rem, 2.5vw, 1.875rem) !important;
   font-weight: 700 !important;
 }

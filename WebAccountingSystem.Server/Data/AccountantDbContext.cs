@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using WebAccountingSystem.Server.Data.Configurations;
 
 namespace AccountingSystem.Data
 {
@@ -24,16 +25,7 @@ namespace AccountingSystem.Data
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
-            modelBuilder.Model.GetEntityTypes()
-                .SelectMany(e => e.GetProperties())
-                .Where(p => p.Name == "Notes" && p.ClrType == typeof(string))
-                .ToList()
-                .ForEach(p =>
-                {
-                    p.IsNullable = true;
-                    p.SetMaxLength(500);
-                });
-            base.OnModelCreating(modelBuilder);
+            modelBuilder.ApplyConfigurationsFromAssembly(typeof(EmployeeConfiguration).Assembly);
         }
     }
 }

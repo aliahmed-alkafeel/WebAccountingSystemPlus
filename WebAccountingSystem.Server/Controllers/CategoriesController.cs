@@ -1,7 +1,9 @@
 using AccountingSystem.DTOs;
 using AccountingSystem.Services.Interfaces;
+using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 using WebAccountingSystem.Server.DTOs.CategoryDTOs;
+using WebAccountingSystem.Server.Validators;
 
 namespace AccountingSystem.Controllers
 {
@@ -24,9 +26,16 @@ namespace AccountingSystem.Controllers
         }
 
         [HttpGet("GetPaged")]
-        public async Task<IActionResult> GetPaged([FromQuery] CategoryFilterDto filter, CancellationToken cancellationToken)
+        public async Task<IActionResult> GetPaged(
+            [FromQuery] CategoryFilterDto filter,
+            [FromServices] IValidator<CategoryFilterDto> validator)
         {
-            filter.CancellationToken = cancellationToken;
+            var result = await validator.ValidateAsync(filter, filter.CancellationToken);
+            if (!result.IsValid)
+            {
+                return this.InvalidRequest(result);
+            }
+
             return Ok(await _categoryService.GetPagedCategoriesAsync(filter));
         }
 
@@ -41,9 +50,14 @@ namespace AccountingSystem.Controllers
         [HttpPost]
         public async Task<ActionResult<CategoryDto>> Create(
             [FromBody] CreateCategoryDto model,
-            CancellationToken cancellationToken)
+            [FromServices] IValidator<CreateCategoryDto> validator)
         {
-            model.CancellationToken = cancellationToken;
+            var result = await validator.ValidateAsync(model, model.CancellationToken);
+            if (!result.IsValid)
+            {
+                return this.InvalidRequest(result);
+            }
+
 
             var category = await _categoryService.CreateCategoryAsync(model);
             return CreatedAtAction(nameof(GetById), new { id = category.Id }, category);
@@ -52,8 +66,15 @@ namespace AccountingSystem.Controllers
         [HttpPut("{id:guid}")]
         public async Task<IActionResult> Update(
             [FromRoute] Guid id,
-            [FromBody] UpdateCategoryDto model)
+            [FromBody] UpdateCategoryDto model,
+            [FromServices] IValidator<UpdateCategoryDto> validator)
         {
+            var result = await validator.ValidateUpdateAsync(model, id);
+            if (!result.IsValid)
+            {
+                return this.InvalidRequest(result);
+            }
+
             await _categoryService.UpdateCategoryAsync(model);
             return NoContent();
         }

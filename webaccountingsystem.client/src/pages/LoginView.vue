@@ -63,7 +63,7 @@ async function login() {
             v-model="username"
             name="username"
             autocomplete="username"
-            color="#4058bd"
+            color="primary"
             density="comfortable"
             variant="outlined"
             hide-details
@@ -79,7 +79,7 @@ async function login() {
             name="password"
             type="password"
             autocomplete="current-password"
-            color="#4058bd"
+            color="primary"
             density="comfortable"
             variant="outlined"
             hide-details
@@ -90,7 +90,7 @@ async function login() {
         <v-checkbox
           v-model="rememberMe"
           label="تذكّرني"
-          color="#4058bd"
+          color="primary"
           density="compact"
           hide-details
         />
@@ -118,17 +118,20 @@ async function login() {
   place-items: center;
   min-height: 100dvh;
   padding: 1rem;
-  background: #eff3f9;
+  background:
+    radial-gradient(ellipse at 72% 0%, rgba(var(--v-theme-accent), 0.10), transparent 62%),
+    radial-gradient(ellipse at 10% 100%, rgba(var(--v-theme-primary), 0.05), transparent 56%),
+    rgb(var(--v-theme-background));
 }
 
 .login-card {
   width: min(100%, 28.5rem);
   padding: clamp(1.375rem, 5vw, 2rem);
-  border-color: #dce4ef;
+  border-color: rgb(var(--v-theme-outline));
   border-radius: 1rem;
-  background: #fff;
-  color: #142442;
-  box-shadow: 0 10px 28px rgb(20 36 66 / 6%);
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-on-surface));
+  box-shadow: 0 10px 28px rgba(var(--v-theme-shadow), 0.08);
 }
 
 .login-brand {
@@ -142,8 +145,8 @@ async function login() {
   inline-size: 2.625rem;
   block-size: 2.625rem;
   border-radius: 0.75rem;
-  background: #eaf0fc;
-  color: #4058bd;
+  background: rgb(var(--v-theme-surface-tint));
+  color: rgb(var(--v-theme-primary));
 }
 
 .login-brand h1 {
@@ -153,7 +156,7 @@ async function login() {
 }
 
 .login-brand p {
-  color: #536580;
+  color: rgb(var(--v-theme-secondary));
   font-size: 0.875rem;
   line-height: 1.9;
   text-wrap: balance;
@@ -180,8 +183,8 @@ async function login() {
 
 .login-submit,
 .login-submit:disabled {
-  background: #4058bd;
-  color: #fff;
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
   font-size: 1rem;
   font-weight: 700;
   letter-spacing: normal;
@@ -190,5 +193,10 @@ async function login() {
 
 .login-submit:disabled :deep(.v-btn__overlay) {
   opacity: 0;
+}
+
+.login-submit:disabled {
+  background: rgb(var(--v-theme-surface-tint));
+  color: rgb(var(--v-theme-secondary));
 }
 </style>

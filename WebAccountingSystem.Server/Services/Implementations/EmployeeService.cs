@@ -1,5 +1,6 @@
 using AccountingSystem.DTOs;
 using AccountingSystem.Entities;
+using AccountingSystem.Exceptions.BadRequest;
 using AccountingSystem.Exceptions.NotFound;
 using AccountingSystem.Repositories.Interfaces;
 using AccountingSystem.Services.Interfaces;
@@ -12,6 +13,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using WebAccountingSystem.Server.DTOs;
 using WebAccountingSystem.Server.DTOs.EmployeeDTOs;
+using WebAccountingSystem.Server.Exceptions;
+using WebAccountingSystem.Server.Exceptions.BadRequest;
 using WebAccountingSystem.Server.Extensions;
 
 namespace AccountingSystem.Services.Implementations
@@ -19,15 +22,18 @@ namespace AccountingSystem.Services.Implementations
     public class EmployeeService : IEmployeeService
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly UserManager<Employee> _userManager;
         private readonly IPasswordHasher<Employee> _passwordHasher;
         private readonly ILoggerManager _logger;
 
         public EmployeeService(
             IUnitOfWork unitOfWork,
+            UserManager<Employee> userManager,
             IPasswordHasher<Employee> passwordHasher,
             ILoggerManager logger)
         {
             _unitOfWork = unitOfWork;
+            _userManager = userManager;
             _passwordHasher = passwordHasher;
             _logger = logger;
         }
@@ -40,7 +46,7 @@ namespace AccountingSystem.Services.Implementations
 
             if (filter.Search?.Trim() is { Length: > 0 } search)
                 query = query.Where(employee => employee.FirstName.Contains(search) ||
-                    employee.LastName.Contains(search) || employee.Username.Contains(search));
+                    employee.LastName.Contains(search) || employee.UserName.Contains(search));
             if (filter.GroupName?.Trim() is { Length: > 0 } groupName)
                 query = query.Where(employee => employee.Group.GroupName.Contains(groupName));
             if (filter.IsActive is bool isActive)
@@ -61,7 +67,7 @@ namespace AccountingSystem.Services.Implementations
                 Id = employee.Id,
                 FirstName = employee.FirstName,
                 LastName = employee.LastName,
-                Username = employee.Username,
+                UserName = employee.UserName,
                 Email = employee.Email,
                 PhoneNumber = employee.PhoneNumber,
                 EmployeeStartingDate = employee.EmployeeStartingDate,
@@ -118,7 +124,7 @@ namespace AccountingSystem.Services.Implementations
                 PhoneNumber = employee.PhoneNumber,
                 EmployeeStartingDate = employee.EmployeeStartingDate,
                 EmployeeEndingDate = employee.EmployeeEndingDate,
-                Username = employee.Username,
+                UserName = employee.UserName,
                 Email = employee.Email,
                 GroupGuid = employee.GroupGuid,
                 Group = employee.Group == null ? null : new GroupDto
@@ -146,20 +152,20 @@ namespace AccountingSystem.Services.Implementations
 
             var cancellationToken = model.CancellationToken;
 
-            var isDuplicate = await _unitOfWork.Repository<Employee>()
-                .NoTrackingSelect()
-                .AnyAsync(e =>
-                    e.Id != model.Id &&
-                    !e.EmployeeEndingDate.HasValue &&
-                    (e.Email == model.Email ||
-                     e.Username == model.Username),
-                    cancellationToken);
+            //var isDuplicate = await _unitOfWork.Repository<Employee>()
+            //    .NoTrackingSelect()
+            //    .AnyAsync(e =>
+            //        e.Id != model.Id &&
+            //        !e.EmployeeEndingDate.HasValue &&
+            //        (e.Email == model.Email ||
+            //         e.UserName == model.UserName),
+            //        cancellationToken);
 
-            if (isDuplicate)
-            {
-                _logger.LogWarn("EmployeeService: Employee was not created because an active employee with the same email or username already exists.");
-                throw new InvalidOperationException("لا يمكن إضافة الموظف لوجود موظف نشط بنفس البريد الإلكتروني أو اسم المستخدم.");
-            }
+            //if (isDuplicate)
+            //{
+            //    _logger.LogWarn("EmployeeService: Employee was not created because an active employee with the same email or username already exists.");
+            //    throw new EmployeeCreationException();
+            //}
 
             var group = await _unitOfWork.Repository<Group>()
                 .NoTrackingSelect()
@@ -170,37 +176,51 @@ namespace AccountingSystem.Services.Implementations
                 _logger.LogWarn($"EmployeeService: Employee was not created because group with ID {model.GroupGuid} was not found.");
                 throw new GroupNotFoundException(model.GroupGuid);
             }
+            var phoneExists = await _unitOfWork.Repository<Employee>()
+    .NoTrackingSelect()
+    .AnyAsync(e => e.PhoneNumber == model.PhoneNumber, cancellationToken);
 
+            if (phoneExists)
+            {
+                throw new ConflictException("رقم الهاتف مستخدم من قبل موظف آخر.");
+            }
 
             var employee = new Employee
             {
                 Id = model.Id,
-                Username = model.Username,
+                UserName = model.UserName,
                 Email = model.Email,
                 FirstName = model.FirstName,
                 LastName = model.LastName,
-                Password = model.Password,
                 EmployeeStartingDate = model.EmployeeStartingDate.Date,
                 EmployeeEndingDate = model.EmployeeEndingDate?.Date,
                 PhoneNumber = model.PhoneNumber,
                 GroupGuid = model.GroupGuid
             };
-            employee.PasswordHash = _passwordHasher.HashPassword(
-    employee,
-    model.Password
-);
-            await _unitOfWork.Repository<Employee>().AddAsync(employee, cancellationToken);
 
-            var created = await _unitOfWork.SaveChangesAsync(cancellationToken) > 0;
+            var result = await _userManager.CreateAsync(employee, model.Password);
 
-            if (created)
+            if (!result.Succeeded)
             {
-                _logger.LogInfo($"EmployeeService: Employee with ID {employee.Id} created successfully.");
+                var errors = result.Errors.ToArray();
+                var message = string.Join("، ", errors.Select(error => error.Description));
+
+                _logger.LogWarn($"EmployeeService: Employee creation failed. {message}");
+
+                var hasDuplicate = errors.Any(error =>
+                    error.Code == nameof(IdentityErrorDescriber.DuplicateUserName) ||
+                    error.Code == nameof(IdentityErrorDescriber.DuplicateEmail));
+
+                if (hasDuplicate)
+                {
+                    throw new ConflictException(message);
+                }
+
+                throw new EmployeeCreationException(errors);
             }
-            else
-            {
-                _logger.LogWarn($"EmployeeService: Employee with ID {employee.Id} was not created because no changes were saved.");
-            }
+
+            _logger.LogInfo(
+                $"EmployeeService: Employee with ID {employee.Id} created successfully.");
 
             return await GetEmployeeByIdAsync(employee.Id, cancellationToken);
         }
@@ -235,7 +255,7 @@ namespace AccountingSystem.Services.Implementations
                 .AnyAsync(e =>
                     e.Id != model.Id &&
                     (e.Email == model.Email ||
-                     e.Username == model.Username),
+                     e.UserName == model.UserName),
                     cancellationToken);
 
             if (isDuplicate)
@@ -255,7 +275,7 @@ namespace AccountingSystem.Services.Implementations
             }
 
 
-            employee.Username = model.Username;
+            employee.UserName = model.UserName;
             employee.Email = model.Email;
             employee.FirstName = model.FirstName;
             employee.LastName = model.LastName;
@@ -263,11 +283,6 @@ namespace AccountingSystem.Services.Implementations
             employee.EmployeeEndingDate = model.EmployeeEndingDate?.Date;
             employee.PhoneNumber = model.PhoneNumber;
             employee.GroupGuid = model.GroupGuid;
-
-            if (!string.IsNullOrWhiteSpace(model.Password))
-            {
-                employee.Password = model.Password;
-            }
 
 
             _unitOfWork.Repository<Employee>().Update(employee);

@@ -1,6 +1,8 @@
 using AccountingSystem.DTOs;
 using AccountingSystem.Interfaces;
+using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
+using WebAccountingSystem.Server.Validators;
 
 namespace AccountingSystem.Controllers
 {
@@ -16,9 +18,16 @@ namespace AccountingSystem.Controllers
         }
 
         [HttpPost("login")]
-        public async Task<IActionResult> Login([FromBody] LoginDto model, CancellationToken cancellationToken)
+        public async Task<IActionResult> Login(
+            [FromBody] LoginDto model,
+            [FromServices] IValidator<LoginDto> validator)
         {
-            model.CancellationToken = cancellationToken;
+            var result = await validator.ValidateAsync(model, model.CancellationToken);
+            if (!result.IsValid)
+            {
+                return this.InvalidRequest(result);
+            }
+
             if (!await _authService.LoginAsync(model))
             {
                 return Unauthorized();

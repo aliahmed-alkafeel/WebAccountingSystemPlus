@@ -7,6 +7,7 @@ const search = defineModel<string | null>({ required: true })
   <v-text-field
     v-model="search"
     :label="label"
+    color="primary"
     prepend-inner-icon="mdi-magnify"
     density="compact"
     variant="outlined"

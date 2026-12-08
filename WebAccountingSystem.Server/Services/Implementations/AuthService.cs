@@ -20,21 +20,23 @@ namespace AccountingSystem.Services.Implementations
     public class AuthService : IAuthService
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly UserManager<Employee> _userManager;
         private readonly IPasswordHasher<Employee> _passwordHasher;
         private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly ILoggerManager _logger;
         public AuthService(
             IUnitOfWork unitOfWork,
+            UserManager<Employee> userManager,
             IPasswordHasher<Employee> passwordHasher,
             IHttpContextAccessor httpContextAccessor,
             ILoggerManager logger)
         {
             _unitOfWork = unitOfWork;
+            _userManager = userManager;
             _passwordHasher = passwordHasher;
             _httpContextAccessor = httpContextAccessor;
             _logger = logger;
         }
-
 
         public async Task<bool> LoginAsync(LoginDto loginViewModel)
         {
@@ -43,7 +45,7 @@ namespace AccountingSystem.Services.Implementations
             var employee = await _unitOfWork.Repository<Employee>().NoTrackingSelect()
                 .Include(e => e.Group)
                 .Where(e => e.Group != null && !e.Group.IsDeleted)
-                .FirstOrDefaultAsync(e => e.Username == loginViewModel.Username, loginViewModel.CancellationToken);
+                .FirstOrDefaultAsync(e => e.UserName == loginViewModel.UserName, loginViewModel.CancellationToken);
 
             if (employee is null)
             {
@@ -67,7 +69,7 @@ namespace AccountingSystem.Services.Implementations
             var claims = new List<Claim>
             {
                 new Claim(ClaimTypes.NameIdentifier, employee.Id.ToString()),
-                new Claim(ClaimTypes.Name, employee.Username),
+                new Claim(ClaimTypes.Name, employee.UserName),
             };
 
             var group = await _unitOfWork.Repository<Group>().

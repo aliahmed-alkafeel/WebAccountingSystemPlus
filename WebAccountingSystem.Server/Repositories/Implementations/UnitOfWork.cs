@@ -23,7 +23,7 @@ namespace AccountingSystem.Repositories.Implementations
             _context = context;
             _httpContextAccessor = httpContextAccessor;
         }
-        public IGenericRepository<T> Repository<T>() where T : BaseEntity
+        public IGenericRepository<T> Repository<T>() where T : class, IBaseEntity
         {
             var type = typeof(T);
 
