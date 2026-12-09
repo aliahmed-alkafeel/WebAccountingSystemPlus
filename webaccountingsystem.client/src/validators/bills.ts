@@ -30,7 +30,6 @@ export const billRules = {
 
 export const updateBillRules = {
   ...billRules,
-  id: [['$requiredGuid', 'معرّف الفاتورة مطلوب.']],
   billItems: [
     ...billRules.billItems,
     ['$uniqueSavedIds', 'لا يمكن تكرار معرّف بند محفوظ في الفاتورة.'],

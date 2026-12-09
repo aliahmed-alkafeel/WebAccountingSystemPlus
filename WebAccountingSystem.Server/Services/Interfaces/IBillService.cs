@@ -17,7 +17,7 @@ namespace AccountingSystem.Services.Interfaces
         Task<BillDto> GetBillByIdAsync(Guid id, CancellationToken cancellationToken = default);
         Task<BillDto> GetBillByNumberAsync(int billNumber, CancellationToken cancellationToken = default);
         Task<BillDto> CreateBillAsync(CreateBillDto model);
-        Task<BillDto> UpdateBillAsync(UpdateBillDto model);
+        Task<BillDto> UpdateBillAsync(Guid id, UpdateBillDto model);
         Task<BillDto> DeleteBillAsync(Guid modelId, CancellationToken cancellationToken = default);
     }
 }

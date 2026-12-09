@@ -6,6 +6,10 @@ namespace AccountingSystem.DTOs
 {
     public class EmployeeDto : BaseDto
     {
+        public Guid Id { get; set; }
+
+        public string Notes { get; set; } = string.Empty;
+
         public Guid GroupGuid { get; set; }
         public string FirstName { get; set; } = null!;
 

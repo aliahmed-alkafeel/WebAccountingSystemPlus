@@ -17,7 +17,7 @@ namespace AccountingSystem.Services.Interfaces
         Task<PagedResultDto<VoucherDto, VoucherFilterDto>> GetPagedVouchersAsync(VoucherFilterDto filter);
         Task<VoucherDto> GetVoucherByIdAsync(Guid id, CancellationToken cancellationToken = default);
         Task<VoucherDto> CreateVoucherAsync(CreateVoucherDto model);
-        Task<VoucherDto> UpdateVoucherAsync(UpdateVoucherDto model);
+        Task<VoucherDto> UpdateVoucherAsync(Guid id, UpdateVoucherDto model);
         Task<VoucherDto> DeleteVoucherAsync(Guid modelId, CancellationToken cancellationToken = default);
     }
 }

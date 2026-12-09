@@ -23,7 +23,6 @@ export const createItemRules = itemFields
 
 export const updateItemRules = {
   ...createItemRules,
-  id: [['$requiredGuid', 'معرّف المادة مطلوب.']],
 } satisfies Rules
 
 export const itemFilterRules = {

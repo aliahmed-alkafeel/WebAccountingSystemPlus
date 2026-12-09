@@ -2,7 +2,7 @@ export const theme = {
   themes: {
     light: {
       colors: {
-        background: '#ECE9F1',
+        background: '#ECE9E6',
         'on-background': '#261D36',
         surface: '#FFFFFF',
         'on-surface': '#261D36',
@@ -12,11 +12,11 @@ export const theme = {
         'on-secondary': '#FFFFFF',
         navigation: '#FFFFFF',
         'on-navigation': '#302642',
-        'navigation-active': '#EFE8FF',
+        'navigation-active': '#F0EAF9',
         accent: '#6A40C4',
-        'surface-muted': '#F8F6FC',
-        'surface-tint': '#F0EBF9',
-        outline: '#E4DDED',
+        'surface-muted': '#F7F5F3',
+        'surface-tint': '#F1ECF7',
+        outline: '#DDD7D3',
         shadow: '#281745',
         success: '#17634A',
         'on-success': '#FFFFFF',

@@ -155,7 +155,6 @@ namespace AccountingSystem.Services.Implementations
             //var isDuplicate = await _unitOfWork.Repository<Employee>()
             //    .NoTrackingSelect()
             //    .AnyAsync(e =>
-            //        e.Id != model.Id &&
             //        !e.EmployeeEndingDate.HasValue &&
             //        (e.Email == model.Email ||
             //         e.UserName == model.UserName),
@@ -187,7 +186,6 @@ namespace AccountingSystem.Services.Implementations
 
             var employee = new Employee
             {
-                Id = model.Id,
                 UserName = model.UserName,
                 Email = model.Email,
                 FirstName = model.FirstName,
@@ -226,7 +224,7 @@ namespace AccountingSystem.Services.Implementations
         }
 
         public async Task<EmployeeDto> UpdateEmployeeAsync(
-            UpdateEmployeeDto model)
+            Guid id, UpdateEmployeeDto model)
         {
             if (model is null)
             {
@@ -236,31 +234,31 @@ namespace AccountingSystem.Services.Implementations
                     "بيانات الموظف مطلوبة.");
             }
 
-            _logger.LogDebug($"EmployeeService: UpdateEmployeeAsync started for employee ID {model.Id}.");
+            _logger.LogDebug($"EmployeeService: UpdateEmployeeAsync started for employee ID {id}.");
 
             var cancellationToken = model.CancellationToken;
 
             var employee = await _unitOfWork.Repository<Employee>()
                 .Select()
-                .FirstOrDefaultAsync(e => e.Id == model.Id, cancellationToken);
+                .FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
 
             if (employee is null)
             {
-                _logger.LogWarn($"EmployeeService: Employee with ID {model.Id} was not found for update.");
-                throw new EmployeeNotFoundException(model.Id);
+                _logger.LogWarn($"EmployeeService: Employee with ID {id} was not found for update.");
+                throw new EmployeeNotFoundException(id);
             }
 
             var isDuplicate = await _unitOfWork.Repository<Employee>()
                 .NoTrackingSelect()
                 .AnyAsync(e =>
-                    e.Id != model.Id &&
+                    e.Id != id &&
                     (e.Email == model.Email ||
                      e.UserName == model.UserName),
                     cancellationToken);
 
             if (isDuplicate)
             {
-                _logger.LogWarn($"EmployeeService: Employee with ID {model.Id} was not updated because another employee uses the same email or username.");
+                _logger.LogWarn($"EmployeeService: Employee with ID {id} was not updated because another employee uses the same email or username.");
                 throw new InvalidOperationException("لا يمكن تعديل الموظف لأن موظفاً آخر يستخدم نفس البريد الإلكتروني أو اسم المستخدم.");
             }
 
@@ -270,7 +268,7 @@ namespace AccountingSystem.Services.Implementations
 
             if (group is null)
             {
-                _logger.LogWarn($"EmployeeService: Employee with ID {model.Id} was not updated because group with ID {model.GroupGuid} was not found.");
+                _logger.LogWarn($"EmployeeService: Employee with ID {id} was not updated because group with ID {model.GroupGuid} was not found.");
                 throw new GroupNotFoundException(model.GroupGuid);
             }
 

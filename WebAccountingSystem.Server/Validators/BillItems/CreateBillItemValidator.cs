@@ -10,7 +10,7 @@ namespace WebAccountingSystem.Server.Validators.BillItems
         {
             RuleFor(x => x.BillGuid).NotEmpty().WithMessage("معرّف الفاتورة مطلوب.");
 
-            Include(new CommandValidator());
+            Include(new CommandValidator<CreateBillItemDto>(x => x.Notes));
 
             RuleFor(x => x.ItemGuid).NotEmpty().WithMessage("معرّف المادة مطلوب.");
 

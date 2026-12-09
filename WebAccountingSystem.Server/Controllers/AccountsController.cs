@@ -1,6 +1,8 @@
 using AccountingSystem.DTOs;
+using AccountingSystem.Entities;
 using AccountingSystem.Services.Interfaces;
 using FluentValidation;
+using FluentValidation.Results;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WebAccountingSystem.Server.DTOs.AccountsTreeDTOs;
@@ -19,7 +21,7 @@ namespace AccountingSystem.Controllers
             _accountsTreeService = accountsTreeService;
         }
 
-        [Authorize]
+        [Authorize(Roles = UserRole.AccessAccountsTree)]
         [HttpGet]
         public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
         {
@@ -27,7 +29,7 @@ namespace AccountingSystem.Controllers
             return Ok(result);
         }
 
-        [Authorize]
+        [Authorize(Roles = UserRole.AccessAccountsTree)]
         [HttpGet("GetPaged")]
         public async Task<IActionResult> GetPaged(
             [FromQuery] AccountsTreeFilterDto filter,
@@ -42,6 +44,7 @@ namespace AccountingSystem.Controllers
             return Ok(await _accountsTreeService.GetPagedAccountsAsync(filter));
         }
 
+        [Authorize(Roles = UserRole.AccessAccountsTree)]
         [HttpGet("{id:guid}")]
         public async Task<IActionResult> GetById(
             [FromRoute] Guid id,
@@ -50,6 +53,7 @@ namespace AccountingSystem.Controllers
             throw new NotImplementedException();
         }
 
+        [Authorize(Roles = UserRole.ManageAccountsTree)]
         [HttpPost]
         public async Task<IActionResult> Create(
             [FromBody] CreateAccountsTreeDto model,
@@ -65,22 +69,30 @@ namespace AccountingSystem.Controllers
             return CreatedAtAction(nameof(GetById), new { id = account.Id }, account);
         }
 
+        [Authorize(Roles = UserRole.ManageAccountsTree)]
         [HttpPut("{id:guid}")]
         public async Task<IActionResult> Update(
             [FromRoute] Guid id,
             [FromBody] UpdateAccountsTreeDto model,
             [FromServices] IValidator<UpdateAccountsTreeDto> validator)
         {
-            var result = await validator.ValidateUpdateAsync(model, id);
-            if (!result.IsValid)
+            var result = await validator.ValidateAsync(model, model.CancellationToken);
+            if (id != Guid.Empty && model.ParentGuid == id)
             {
-                return this.InvalidRequest(result);
+                result.Errors.Add(new ValidationFailure(nameof(UpdateAccountsTreeDto.ParentGuid),
+                    "لا يمكن أن يكون الحساب أباً لنفسه."));
             }
 
-            await _accountsTreeService.UpdateAccountAsync(model);
+            if (!result.IsValid || id == Guid.Empty)
+            {
+                return this.InvalidRequest(result, routeId: id);
+            }
+
+            await _accountsTreeService.UpdateAccountAsync(id, model);
             return NoContent();
         }
 
+        [Authorize(Roles = UserRole.ManageAccountsTree)]
         [HttpDelete("{id:guid}")]
         public async Task<IActionResult> Delete(
             [FromRoute] Guid id,

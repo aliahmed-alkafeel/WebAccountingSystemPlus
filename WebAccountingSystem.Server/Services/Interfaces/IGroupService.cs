@@ -16,7 +16,7 @@ namespace AccountingSystem.Services.Interfaces
         Task<GroupDto> GetGroupByIdAsync(Guid id, CancellationToken cancellationToken = default);
         Task<List<RoleDto>> GetAllRolesAsync(CancellationToken cancellationToken = default);
         Task<GroupDto> CreateGroupAsync(CreateGroupDto model);
-        Task<GroupDto> UpdateGroupAsync(UpdateGroupDto model);
+        Task<GroupDto> UpdateGroupAsync(Guid id, UpdateGroupDto model);
         Task<GroupDto> DeleteGroupAsync(Guid modelId, CancellationToken cancellationToken = default);
     }
 }

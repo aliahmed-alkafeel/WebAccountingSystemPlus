@@ -8,9 +8,7 @@ namespace WebAccountingSystem.Server.Validators.Groups
     {
         public UpdateGroupValidator()
         {
-            RuleFor(x => x.Id).NotEmpty().WithMessage("معرّف المجموعة مطلوب.");
-
-            Include(new CommandValidator());
+            Include(new CommandValidator<UpdateGroupDto>(x => x.Notes));
 
             RuleFor(x => x.GroupName).NotEmpty().WithMessage("اسم المجموعة مطلوب.");
 

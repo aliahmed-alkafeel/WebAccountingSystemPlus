@@ -203,8 +203,8 @@ namespace AccountingSystem.Services.Implementations
                 AccountTreeGuid = model.AccountTreeGuid.Value,
                 Amount = model.Amount.Value,
                 CurrencyGuid = model.CurrencyGuid,
-                CurrencyEqualValue = currency.CurrencyEqual,
-                Date = DateTime.Now,
+                CurrencyEqualValue = model.CurrencyEqualValue,
+                Date = model.Date,
                 Notes = model.Notes
             };
 
@@ -225,7 +225,7 @@ namespace AccountingSystem.Services.Implementations
             return await GetVoucherByIdAsync(voucher.Id, cancellationToken);
         }
 
-        public async Task<VoucherDto> UpdateVoucherAsync(UpdateVoucherDto model)
+        public async Task<VoucherDto> UpdateVoucherAsync(Guid id, UpdateVoucherDto model)
         {
             if (model == null)
             {
@@ -233,18 +233,18 @@ namespace AccountingSystem.Services.Implementations
                 throw new ArgumentNullException(nameof(model), "بيانات السند مطلوبة.");
             }
 
-            _logger.LogDebug($"VoucherService: UpdateVoucherAsync started for voucher ID {model.Id}.");
+            _logger.LogDebug($"VoucherService: UpdateVoucherAsync started for voucher ID {id}.");
 
             var cancellationToken = model.CancellationToken;
 
             var voucher = await _unitOfWork.Repository<Voucher>()
                 .Select()
-                .FirstOrDefaultAsync(v => v.Id == model.Id, cancellationToken);
+                .FirstOrDefaultAsync(v => v.Id == id, cancellationToken);
 
             if (voucher == null)
             {
-                _logger.LogWarn($"VoucherService: Voucher with ID {model.Id} was not found for update.");
-                throw new VoucherNotFoundException(model.Id);
+                _logger.LogWarn($"VoucherService: Voucher with ID {id} was not found for update.");
+                throw new VoucherNotFoundException(id);
             }
 
             voucher.VoucherNumber = model.VoucherNumber;

@@ -184,7 +184,7 @@ namespace AccountingSystem.Services.Implementations
             return await GetAccountByIdAsync(account.Id, cancellationToken);
         }
 
-        public async Task<AccountsTreeDto> UpdateAccountAsync(UpdateAccountsTreeDto model)
+        public async Task<AccountsTreeDto> UpdateAccountAsync(Guid id, UpdateAccountsTreeDto model)
         {
             if (model == null)
             {
@@ -192,18 +192,18 @@ namespace AccountingSystem.Services.Implementations
                 throw new ArgumentNullException(nameof(model), "بيانات الحساب مطلوبة.");
             }
 
-            _logger.LogDebug($"AccountsTreesService: UpdateAccountAsync started for account ID {model.Id}.");
+            _logger.LogDebug($"AccountsTreesService: UpdateAccountAsync started for account ID {id}.");
 
             var cancellationToken = model.CancellationToken;
 
             var account = await _unitOfWork.Repository<AccountsTree>()
                 .Select()
-                .FirstOrDefaultAsync(a => a.Id == model.Id, cancellationToken);
+                .FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
 
             if (account == null)
             {
-                _logger.LogWarn($"AccountsTreesService: Account with ID {model.Id} was not found for update.");
-                throw new AccountsTreeNotFoundException(model.Id);
+                _logger.LogWarn($"AccountsTreesService: Account with ID {id} was not found for update.");
+                throw new AccountsTreeNotFoundException(id);
             }
 
             var oldParentGuid = account.ParentGuid;

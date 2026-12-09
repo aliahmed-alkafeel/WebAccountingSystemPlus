@@ -9,6 +9,8 @@ namespace AccountingSystem.DTOs
 {
     public class CreateEmployeeDto : BaseCommand
     {
+        public string Notes { get; set; } = string.Empty;
+
         public Guid GroupGuid { get; set; }
         public string FirstName { get; set; } = null!;
 

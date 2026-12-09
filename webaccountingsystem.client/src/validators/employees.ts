@@ -42,7 +42,6 @@ export const createEmployeeRules = {
 
 export const updateEmployeeRules = {
   ...employeeRules,
-  id: [['$requiredGuid', 'معرّف الموظف مطلوب.']],
 } satisfies Rules
 
 export const employeeFilterRules = pagedFilterRules

@@ -7,6 +7,10 @@ namespace AccountingSystem.DTOs
 {
     public class RoleDto : BaseDto
     {
+        public Guid Id { get; set; }
+
+        public string Notes { get; set; } = string.Empty;
+
         public string RoleName { get; set; } = null!;
     }
 }

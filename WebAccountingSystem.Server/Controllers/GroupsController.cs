@@ -1,4 +1,5 @@
 using AccountingSystem.DTOs;
+using AccountingSystem.Entities;
 using AccountingSystem.Services.Interfaces;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
@@ -19,7 +20,7 @@ namespace AccountingSystem.Controllers
             _groupService = groupService;
         }
 
-        [Authorize]
+        [Authorize(Roles = UserRole.AccessGroups)]
         [HttpGet]
         public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
         {
@@ -27,7 +28,7 @@ namespace AccountingSystem.Controllers
             return Ok(result);
         }
 
-        [Authorize]
+        [Authorize(Roles = UserRole.AccessGroups)]
         [HttpGet("GetPaged")]
         public async Task<IActionResult> GetPaged(
             [FromQuery] GroupFilterDto filter,
@@ -42,6 +43,7 @@ namespace AccountingSystem.Controllers
             return Ok(await _groupService.GetPagedGroupsAsync(filter));
         }
 
+        [Authorize(Roles = UserRole.AccessGroups)]
         [HttpGet("{id:guid}")]
         public async Task<IActionResult> GetById(
             [FromRoute] Guid id,
@@ -50,6 +52,7 @@ namespace AccountingSystem.Controllers
             throw new NotImplementedException();
         }
 
+        [Authorize(Roles = UserRole.ManageGroups)]
         [HttpPost]
         public async Task<IActionResult> Create(
             [FromBody] CreateGroupDto model,
@@ -65,22 +68,24 @@ namespace AccountingSystem.Controllers
             return CreatedAtAction(nameof(GetById), new { id = group.Id }, group);
         }
 
+        [Authorize(Roles = UserRole.ManageGroups)]
         [HttpPut("{id:guid}")]
         public async Task<IActionResult> Update(
             [FromRoute] Guid id,
             [FromBody] UpdateGroupDto model,
             [FromServices] IValidator<UpdateGroupDto> validator)
         {
-            var result = await validator.ValidateUpdateAsync(model, id);
-            if (!result.IsValid)
+            var result = await validator.ValidateAsync(model, model.CancellationToken);
+            if (!result.IsValid || id == Guid.Empty)
             {
-                return this.InvalidRequest(result);
+                return this.InvalidRequest(result, routeId: id);
             }
 
-            await _groupService.UpdateGroupAsync(model);
+            await _groupService.UpdateGroupAsync(id, model);
             return NoContent();
         }
 
+        [Authorize(Roles = UserRole.ManageGroups)]
         [HttpDelete("{id:guid}")]
         public async Task<IActionResult> Delete(
             [FromRoute] Guid id,

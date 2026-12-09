@@ -15,7 +15,7 @@ namespace AccountingSystem.Services.Interfaces
         Task<PagedResultDto<CategoryDto, CategoryFilterDto>> GetPagedCategoriesAsync(CategoryFilterDto filter);
         Task<CategoryDto> GetCategoryByIdAsync(Guid id, CancellationToken cancellationToken = default);
         Task<CategoryDto> CreateCategoryAsync(CreateCategoryDto model);
-        Task<CategoryDto> UpdateCategoryAsync(UpdateCategoryDto model);
+        Task<CategoryDto> UpdateCategoryAsync(Guid id, UpdateCategoryDto model);
         Task<CategoryDto> DeleteCategoryAsync(Guid modelId, CancellationToken cancellationToken = default);
     }
 }

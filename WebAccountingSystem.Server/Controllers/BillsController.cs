@@ -1,4 +1,5 @@
 using AccountingSystem.DTOs;
+using AccountingSystem.Entities;
 using AccountingSystem.Services.Interfaces;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
@@ -19,7 +20,7 @@ namespace AccountingSystem.Controllers
             _billService = billService;
         }
 
-        [Authorize]
+        [Authorize(Roles = UserRole.AccessBills)]
         [HttpGet]
         public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
         {
@@ -27,7 +28,7 @@ namespace AccountingSystem.Controllers
             return Ok(result);
         }
 
-        [Authorize]
+        [Authorize(Roles = UserRole.AccessBills)]
         [HttpGet("GetPaged")]
         public async Task<IActionResult> GetPaged(
             [FromQuery] BillFilterDto filter,
@@ -42,6 +43,7 @@ namespace AccountingSystem.Controllers
             return Ok(await _billService.GetPagedBillsAsync(filter));
         }
 
+        [Authorize(Roles = UserRole.AccessBills)]
         [HttpGet("{id:guid}")]
         public async Task<IActionResult> GetById(
             [FromRoute] Guid id,
@@ -50,6 +52,7 @@ namespace AccountingSystem.Controllers
             throw new NotImplementedException();
         }
 
+        [Authorize(Roles = UserRole.AccessBills)]
         [HttpGet("number/{billNumber:int}")]
         public async Task<IActionResult> GetByNumber(
             [FromRoute] int billNumber,
@@ -58,6 +61,7 @@ namespace AccountingSystem.Controllers
             throw new NotImplementedException();
         }
 
+        [Authorize(Roles = UserRole.ManageBills)]
         [HttpPost]
         public async Task<IActionResult> Create(
             [FromBody] CreateBillDto model,
@@ -73,22 +77,24 @@ namespace AccountingSystem.Controllers
             return CreatedAtAction(nameof(GetById), new { id = bill.Id }, bill);
         }
 
+        [Authorize(Roles = UserRole.ManageBills)]
         [HttpPut("{id:guid}")]
         public async Task<IActionResult> Update(
             [FromRoute] Guid id,
             [FromBody] UpdateBillDto model,
             [FromServices] IValidator<UpdateBillDto> validator)
         {
-            var result = await validator.ValidateUpdateAsync(model, id);
-            if (!result.IsValid)
+            var result = await validator.ValidateAsync(model, model.CancellationToken);
+            if (!result.IsValid || id == Guid.Empty)
             {
-                return this.InvalidRequest(result);
+                return this.InvalidRequest(result, routeId: id);
             }
 
-            await _billService.UpdateBillAsync(model);
+            await _billService.UpdateBillAsync(id, model);
             return NoContent();
         }
 
+        [Authorize(Roles = UserRole.ManageBills)]
         [HttpDelete("{id:guid}")]
         public async Task<IActionResult> Delete(
             [FromRoute] Guid id,

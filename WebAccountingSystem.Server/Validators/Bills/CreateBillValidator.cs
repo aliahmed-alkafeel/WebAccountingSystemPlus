@@ -10,7 +10,7 @@ namespace WebAccountingSystem.Server.Validators.Bills
     {
         public CreateBillValidator()
         {
-            Include(new CommandValidator());
+            Include(new CommandValidator<CreateBillDto>(x => x.Notes));
 
             RuleFor(x => x.BillType).Cascade(CascadeMode.Stop)
                 .NotEmpty().WithMessage("نوع الفاتورة مطلوب.")

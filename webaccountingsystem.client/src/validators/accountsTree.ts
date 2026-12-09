@@ -17,11 +17,6 @@ export const createAccountsTreeRules = accountsTreeRules
 
 export const updateAccountsTreeRules = {
   ...accountsTreeRules,
-  id: [['$requiredGuid', 'معرّف الحساب مطلوب.']],
-  parentGuid: (form) => [
-    ...accountsTreeRules.parentGuid,
-    ['$differentGuid', form.id, 'لا يمكن أن يكون الحساب أباً لنفسه.'],
-  ],
 } satisfies Rules
 
 export const accountsTreeFilterRules = pagedFilterRules

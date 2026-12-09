@@ -197,7 +197,7 @@ namespace AccountingSystem.Services.Implementations
             return await GetItemByIdAsync(item.Id, cancellationToken);
         }
 
-        public async Task<ItemDto> UpdateItemAsync(UpdateItemDto model)
+        public async Task<ItemDto> UpdateItemAsync(Guid id, UpdateItemDto model)
         {
             if (model == null)
             {
@@ -205,18 +205,18 @@ namespace AccountingSystem.Services.Implementations
                 throw new ArgumentNullException(nameof(model), "بيانات المادة مطلوبة.");
             }
 
-            _logger.LogDebug($"ItemService: UpdateItemAsync started for item ID {model.Id}.");
+            _logger.LogDebug($"ItemService: UpdateItemAsync started for item ID {id}.");
 
             var cancellationToken = model.CancellationToken;
 
             var item = await _unitOfWork.Repository<Item>()
                 .Select()
-                .FirstOrDefaultAsync(i => i.Id == model.Id, cancellationToken);
+                .FirstOrDefaultAsync(i => i.Id == id, cancellationToken);
 
             if (item == null)
             {
-                _logger.LogWarn($"ItemService: Item with ID {model.Id} was not found for update.");
-                throw new ItemNotFoundException(model.Id);
+                _logger.LogWarn($"ItemService: Item with ID {id} was not found for update.");
+                throw new ItemNotFoundException(id);
             }
 
             await EnsureCategoryCanBeAssignedAsync(

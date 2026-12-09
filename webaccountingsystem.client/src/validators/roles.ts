@@ -9,5 +9,4 @@ export const createRoleRules = roleRules
 
 export const updateRoleRules = {
   ...roleRules,
-  id: [['$requiredGuid', 'معرّف الدور مطلوب.']],
 } satisfies Rules

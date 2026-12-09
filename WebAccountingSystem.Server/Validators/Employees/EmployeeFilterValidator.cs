@@ -9,7 +9,7 @@ namespace WebAccountingSystem.Server.Validators.Employees
         public EmployeeFilterValidator()
         {
             Include(new PagedFilterValidator());
-
+          
             RuleFor(x => x.GroupName).NotEmpty()
                 .WithMessage("لا يمكن أن يكون اسم المجموعة فارغاً عند استخدامه للتصفية.")
                 .When(x => x.GroupName is not null);

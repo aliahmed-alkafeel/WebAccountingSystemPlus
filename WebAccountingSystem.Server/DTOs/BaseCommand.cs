@@ -2,7 +2,7 @@
 
 namespace AccountingSystem.DTOs
 {
-    public class BaseCommand : CommandAndDtoWrapper
+    public class BaseCommand : Payload
     {
         public CancellationToken CancellationToken { get; set; }
     }

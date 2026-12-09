@@ -10,6 +10,8 @@ namespace AccountingSystem.DTOs
 {
     public class UpdateBillDto : BaseCommand
     {
+        public string Notes { get; set; } = string.Empty;
+
         public int BillNumber { get; set; }
         public string BillType { get; set; } = null!;
         public Guid AccountTreeGuid { get; set; }

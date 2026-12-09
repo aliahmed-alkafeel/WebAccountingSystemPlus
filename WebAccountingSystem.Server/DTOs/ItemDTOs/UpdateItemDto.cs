@@ -10,6 +10,8 @@ namespace AccountingSystem.DTOs
 {
     public class UpdateItemDto : BaseCommand
     {
+        public string Notes { get; set; } = string.Empty;
+
         public Guid CategoryGuid { get; set; }
         public string Name { get; set; } = null!;
         public decimal? Price { get; set; }

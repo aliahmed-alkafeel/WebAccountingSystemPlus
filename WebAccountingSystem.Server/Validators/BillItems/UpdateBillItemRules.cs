@@ -9,7 +9,7 @@ namespace WebAccountingSystem.Server.Validators.BillItems
         public static void Configure(InlineValidator<UpdateBillItemDto> rules)
         {
 
-            rules.Include(new CommandValidator());
+            rules.Include(new CommandValidator<UpdateBillItemDto>(x => x.Notes));
 
         rules.RuleFor(x => x.ItemGuid).NotEmpty().WithMessage("معرّف المادة مطلوب.");
 

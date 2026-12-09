@@ -8,9 +8,7 @@ namespace WebAccountingSystem.Server.Validators.Roles
     {
         public UpdateRoleValidator()
         {
-            RuleFor(x => x.Id).NotEmpty().WithMessage("معرّف الدور مطلوب.");
-
-            Include(new CommandValidator());
+            Include(new CommandValidator<UpdateRoleDto>(x => x.Notes));
 
             RuleFor(x => x.RoleName).NotEmpty().WithMessage("اسم الدور مطلوب.");
         }

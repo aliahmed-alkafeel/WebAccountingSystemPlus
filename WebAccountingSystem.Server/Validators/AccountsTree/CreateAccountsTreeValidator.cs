@@ -8,7 +8,7 @@ namespace WebAccountingSystem.Server.Validators.AccountsTree
     {
         public CreateAccountsTreeValidator()
         {
-            Include(new CommandValidator());
+            Include(new CommandValidator<CreateAccountsTreeDto>(x => x.Notes));
 
             RuleFor(x => x.AccountCode).Cascade(CascadeMode.Stop)
                 .NotEmpty().WithMessage("رمز الحساب مطلوب.")

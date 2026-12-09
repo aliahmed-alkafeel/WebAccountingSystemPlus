@@ -50,7 +50,15 @@ namespace AccountingSystem
 
         private static void FormatCsv(StringBuilder buffer, BaseDto dto)
         {
-            var properties = dto.GetType().GetProperties();
+            // Preserve the CSV column order after moving Id and Notes to individual DTOs.
+            var properties = dto.GetType().GetProperties()
+                .OrderBy(property => property.Name switch
+                {
+                    nameof(BaseDto.CreatedUserId) => 1,
+                    "Id" => 2,
+                    "Notes" => 3,
+                    _ => 0,
+                });
 
             var values = properties.Select(p => p.GetValue(dto)?.ToString());
 

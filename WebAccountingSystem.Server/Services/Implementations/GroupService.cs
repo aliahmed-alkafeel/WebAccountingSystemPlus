@@ -256,7 +256,7 @@ namespace RestaurantManagement.Areas.Dashboard.Services
             return ToDto(group);
         }
 
-        public async Task<GroupDto> UpdateGroupAsync(UpdateGroupDto model)
+        public async Task<GroupDto> UpdateGroupAsync(Guid id, UpdateGroupDto model)
         {
             if (model is null)
             {
@@ -268,21 +268,21 @@ namespace RestaurantManagement.Areas.Dashboard.Services
 
             if (string.IsNullOrWhiteSpace(model.GroupName))
             {
-                _logger.LogWarn($"GroupService: UpdateGroupAsync received an empty group name for group ID {model.Id}.");
+                _logger.LogWarn($"GroupService: UpdateGroupAsync received an empty group name for group ID {id}.");
                 throw new ArgumentException("اسم المجموعة مطلوب.");
             }
 
-            _logger.LogDebug($"GroupService: UpdateGroupAsync started for group ID {model.Id}.");
+            _logger.LogDebug($"GroupService: UpdateGroupAsync started for group ID {id}.");
 
             var cancellationToken = model.CancellationToken;
 
             var group = await _unitOfWork.Repository<Group>()
-                .GetByIdAsync(model.Id, cancellationToken);
+                .GetByIdAsync(id, cancellationToken);
 
             if (group is null)
             {
-                _logger.LogWarn($"GroupService: Group with ID {model.Id} was not found for update.");
-                throw new GroupNotFoundException(model.Id);
+                _logger.LogWarn($"GroupService: Group with ID {id} was not found for update.");
+                throw new GroupNotFoundException(id);
             }
 
             var administratorGroupName =
@@ -291,20 +291,20 @@ namespace RestaurantManagement.Areas.Dashboard.Services
             if (group.GroupName == administratorGroupName ||
                 model.GroupName == administratorGroupName)
             {
-                _logger.LogWarn($"GroupService: Group with ID {model.Id} cannot be updated because it involves the administrator group.");
+                _logger.LogWarn($"GroupService: Group with ID {id} cannot be updated because it involves the administrator group.");
                 throw new InvalidOperationException("لا يمكن تعديل مجموعة المسؤولين.");
             }
 
             var hasRepeatedName = await _unitOfWork.Repository<Group>()
                 .NoTrackingSelect()
                 .AnyAsync(g =>
-                    g.Id != model.Id &&
+                    g.Id != id &&
                     g.GroupName == model.GroupName,
                     cancellationToken);
 
             if (hasRepeatedName)
             {
-                _logger.LogWarn($"GroupService: Group with ID {model.Id} was not updated because the name '{model.GroupName}' already exists.");
+                _logger.LogWarn($"GroupService: Group with ID {id} was not updated because the name '{model.GroupName}' already exists.");
                 throw new InvalidOperationException("لا يمكن تعديل المجموعة لأن الاسم مستخدم بالفعل.");
             }
 

@@ -5,7 +5,8 @@ namespace AccountingSystem.Interfaces
 {
     public interface IAuthService
     {
-        Task<bool> LoginAsync(LoginDto model);
+        Task<bool> ValidateUser(LoginDto loginViewModel);
+        Task<string> CreateToken();
         Task LogoutAsync();
     }
 }

@@ -8,6 +8,8 @@ namespace AccountingSystem.DTOs
 {
     public class CreateRoleDto : BaseCommand
     {
+        public string Notes { get; set; } = string.Empty;
+
         public string RoleName { get; set; } = null!;
     }
 }

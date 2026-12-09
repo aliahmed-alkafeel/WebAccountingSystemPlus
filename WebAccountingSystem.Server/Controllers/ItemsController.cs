@@ -1,4 +1,5 @@
 using AccountingSystem.DTOs;
+using AccountingSystem.Entities;
 using AccountingSystem.Services.Implementations;
 using AccountingSystem.Services.Interfaces;
 using FluentValidation;
@@ -20,7 +21,7 @@ namespace AccountingSystem.Controllers
             _itemService = itemService;
         }
 
-        //[Authorize]
+        [Authorize(Roles = UserRole.AccessItems)]
         [HttpGet]
         public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
         {
@@ -28,6 +29,7 @@ namespace AccountingSystem.Controllers
             return Ok(result);
         }
 
+        [Authorize(Roles = UserRole.AccessItems)]
         [HttpGet("GetPaged")]
         public async Task<IActionResult> GetPaged(
             [FromQuery] ItemFilterDto filter,
@@ -43,6 +45,7 @@ namespace AccountingSystem.Controllers
 
             return Ok(dto);
         }
+        [Authorize(Roles = UserRole.AccessItems)]
         [HttpGet("{id:guid}")]
         public async Task<IActionResult> GetById(
             [FromRoute] Guid id,
@@ -51,6 +54,7 @@ namespace AccountingSystem.Controllers
             throw new NotImplementedException();
         }
 
+        [Authorize(Roles = UserRole.ManageItems)]
         [HttpPost]
         public async Task<IActionResult> Create(
             [FromBody] CreateItemDto model,
@@ -66,22 +70,24 @@ namespace AccountingSystem.Controllers
             return CreatedAtAction(nameof(GetById), new { id = item.Id }, item);
         }
 
+        [Authorize(Roles = UserRole.ManageItems)]
         [HttpPut("{id:guid}")]
         public async Task<IActionResult> Update(
             [FromRoute] Guid id,
             [FromBody] UpdateItemDto model,
             [FromServices] IValidator<UpdateItemDto> validator)
         {
-            var result = await validator.ValidateUpdateAsync(model, id);
-            if (!result.IsValid)
+            var result = await validator.ValidateAsync(model, model.CancellationToken);
+            if (!result.IsValid || id == Guid.Empty)
             {
-                return this.InvalidRequest(result);
+                return this.InvalidRequest(result, routeId: id);
             }
 
-            await _itemService.UpdateItemAsync(model);
+            await _itemService.UpdateItemAsync(id, model);
             return NoContent();
         }
 
+        [Authorize(Roles = UserRole.ManageItems)]
         [HttpDelete("{id:guid}")]
         public async Task<IActionResult> Delete(
             [FromRoute] Guid id,

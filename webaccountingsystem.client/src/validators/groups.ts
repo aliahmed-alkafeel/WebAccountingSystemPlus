@@ -16,7 +16,6 @@ export const createGroupRules = groupRules
 
 export const updateGroupRules = {
   ...groupRules,
-  id: [['$requiredGuid', 'معرّف المجموعة مطلوب.']],
 } satisfies Rules
 
 export const groupFilterRules = pagedFilterRules

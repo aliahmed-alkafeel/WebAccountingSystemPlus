@@ -14,6 +14,10 @@ namespace AccountingSystem.DTOs
 {
     public class BillDto : BaseDto
     {
+        public Guid Id { get; set; }
+
+        public string Notes { get; set; } = string.Empty;
+
         public int BillNumber { get; set; }
         public string BillType { get; set; } = null!;
         public Guid AccountTreeGuid { get; set; }

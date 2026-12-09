@@ -9,6 +9,8 @@ namespace AccountingSystem.DTOs
 {
     public class UpdateCurrencyDto : BaseCommand
     {
+        public string Notes { get; set; } = string.Empty;
+
         public string CurrencyName { get; set; } = null!;
 
         public string CurrencySymbol { get; set; } = null!;

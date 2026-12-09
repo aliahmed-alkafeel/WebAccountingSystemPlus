@@ -1,5 +1,3 @@
-using AccountingSystem.DTOs;
-using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
@@ -9,28 +7,19 @@ namespace WebAccountingSystem.Server.Validators
 {
     public static class RequestValidation
     {
-        private const string ValidationTitle = "تعذّر التحقق من بيانات الطلب.";
+        private const string ValidationTitle = "بيانات الطلب غير صالحة.";
 
-        public static async Task<ValidationResult> ValidateUpdateAsync<T>(
-            this IValidator<T> validator, T model, Guid routeId)
-            where T : BaseCommand
-        {
-            var result = await validator.ValidateAsync(model, model.CancellationToken);
-
-            if (model.Id != Guid.Empty && model.Id != routeId)
-            {
-                result.Errors.Add(new ValidationFailure(nameof(BaseCommand.Id),
-                    "يجب أن يطابق المعرّف في بيانات الطلب المعرّف في مسار الطلب."));
-            }
-
-            return result;
-        }
-
-        public static ActionResult InvalidRequest(this ControllerBase controller, ValidationResult result)
+        public static ActionResult InvalidRequest(
+            this ControllerBase controller, ValidationResult result, Guid? routeId = null)
         {
             foreach (var error in result.Errors)
             {
                 controller.ModelState.AddModelError(error.PropertyName, error.ErrorMessage);
+            }
+
+            if (routeId == Guid.Empty)
+            {
+                controller.ModelState.AddModelError("Id", "معرّف السجل في مسار الطلب مطلوب.");
             }
 
             return controller.ValidationProblem(title: ValidationTitle,

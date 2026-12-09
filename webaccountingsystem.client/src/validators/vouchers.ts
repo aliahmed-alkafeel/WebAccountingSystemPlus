@@ -16,6 +16,11 @@ export const createVoucherRules = {
     ['$required', 'مبلغ السند مطلوب.'],
     ['$integerRange', [1, maxInt], 'يجب أن يكون مبلغ السند عدداً صحيحاً بين 1 و2147483647.'],
   ],
+  currencyEqualValue: [
+    ['$positive', 'يجب أن يكون سعر الصرف أكبر من صفر.'],
+    ['$decimal', [12, 6], 'يجب ألا يتجاوز سعر الصرف 12 رقماً قبل الفاصلة و6 أرقام بعدها.'],
+  ],
+  date: [['$requiredDate', 'تاريخ السند']],
 } satisfies Rules
 
 export const voucherRules = {
@@ -25,16 +30,10 @@ export const voucherRules = {
     ['$required', 'رقم السند مطلوب.'],
     ['$maxLength', 50, 'لا يمكن أن يتجاوز رقم السند 50 حرفاً.'],
   ],
-  currencyEqualValue: [
-    ['$positive', 'يجب أن يكون سعر الصرف أكبر من صفر.'],
-    ['$decimal', [12, 6], 'يجب ألا يتجاوز سعر الصرف 12 رقماً قبل الفاصلة و6 أرقام بعدها.'],
-  ],
-  date: [['$requiredDate', 'تاريخ السند']],
 } satisfies Rules
 
 export const updateVoucherRules = {
   ...voucherRules,
-  id: [['$requiredGuid', 'معرّف السند مطلوب.']],
   accountTreeGuid: createVoucherRules.accountTreeGuid,
 } satisfies Rules
 

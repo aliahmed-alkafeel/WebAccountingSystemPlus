@@ -336,7 +336,7 @@ namespace AccountingSystem.Services.Implementations
             return await GetBillByIdAsync(bill.Id, cancellationToken);
         }
 
-        public async Task<BillDto> UpdateBillAsync(UpdateBillDto model)
+        public async Task<BillDto> UpdateBillAsync(Guid id, UpdateBillDto model)
         {
             if (model == null)
             {
@@ -346,29 +346,29 @@ namespace AccountingSystem.Services.Implementations
 
             if (model.BillItems == null)
             {
-                _logger.LogWarn($"BillService: UpdateBillAsync received a model without bill items for bill ID {model.Id}.");
+                _logger.LogWarn($"BillService: UpdateBillAsync received a model without bill items for bill ID {id}.");
                 throw new ArgumentException("تفاصيل الفاتورة مطلوبة.", nameof(model));
             }
 
             _logger.LogDebug(
-                $"BillService: UpdateBillAsync started for bill ID {model.Id} with {model.BillItems.Count} items.");
+                $"BillService: UpdateBillAsync started for bill ID {id} with {model.BillItems.Count} items.");
 
             var cancellationToken = model.CancellationToken;
 
             var bill = await _unitOfWork.Repository<Bill>()
                 .Select()
                 .Include(b => b.BillItems)
-                .FirstOrDefaultAsync(b => b.Id == model.Id, cancellationToken);
+                .FirstOrDefaultAsync(b => b.Id == id, cancellationToken);
 
             if (bill == null)
             {
-                _logger.LogWarn($"BillService: Bill with ID {model.Id} was not found for update.");
-                throw new BillNotFoundException(model.Id);
+                _logger.LogWarn($"BillService: Bill with ID {id} was not found for update.");
+                throw new BillNotFoundException(id);
             }
 
             if (model.CurrencyEqualValue <= 0)
             {
-                _logger.LogWarn($"BillService: Bill with ID {model.Id} cannot be updated because the exchange rate is {model.CurrencyEqualValue}.");
+                _logger.LogWarn($"BillService: Bill with ID {id} cannot be updated because the exchange rate is {model.CurrencyEqualValue}.");
                 throw new InvalidOperationException("سعر الصرف يجب أن يكون أكبر من صفر");
             }
 
@@ -403,7 +403,7 @@ namespace AccountingSystem.Services.Implementations
 
                 if (item.Id != Guid.Empty && existingItem == null)
                 {
-                    _logger.LogWarn($"BillService: Bill item with ID {item.Id} was not found within bill ID {model.Id}.");
+                    _logger.LogWarn($"BillService: Bill item with ID {item.Id} was not found within bill ID {id}.");
                     throw new BillItemNotFoundException(item.Id);
                 }
 

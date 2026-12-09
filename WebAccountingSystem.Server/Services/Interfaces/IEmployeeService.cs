@@ -15,7 +15,7 @@ namespace AccountingSystem.Services.Interfaces
         Task<PagedResultDto<EmployeeDto, EmployeeFilterDto>> GetPagedEmployeesAsync(EmployeeFilterDto filter);
         Task<EmployeeDto> GetEmployeeByIdAsync(Guid id, CancellationToken cancellationToken = default);
         Task<EmployeeDto> CreateEmployeeAsync(CreateEmployeeDto model);
-        Task<EmployeeDto> UpdateEmployeeAsync(UpdateEmployeeDto model);
+        Task<EmployeeDto> UpdateEmployeeAsync(Guid id, UpdateEmployeeDto model);
         Task<EmployeeDto> DeleteEmployeeAsync(Guid id, CancellationToken cancellationToken = default);
     }
 }

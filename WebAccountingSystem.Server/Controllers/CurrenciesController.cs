@@ -1,4 +1,5 @@
 using AccountingSystem.DTOs;
+using AccountingSystem.Entities;
 using AccountingSystem.Services.Interfaces;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
@@ -19,7 +20,7 @@ namespace AccountingSystem.Controllers
             _currencyService = currencyService;
         }
 
-        [Authorize]
+        [Authorize(Roles = UserRole.AccessCurrency)]
         [HttpGet]
         public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
         {
@@ -27,7 +28,7 @@ namespace AccountingSystem.Controllers
             return Ok(result);
         }
 
-        [Authorize]
+        [Authorize(Roles = UserRole.AccessCurrency)]
         [HttpGet("GetPaged")]
         public async Task<IActionResult> GetPaged(
             [FromQuery] CurrencyFilterDto filter,
@@ -42,6 +43,7 @@ namespace AccountingSystem.Controllers
             return Ok(await _currencyService.GetPagedCurrenciesAsync(filter));
         }
 
+        [Authorize(Roles = UserRole.AccessCurrency)]
         [HttpGet("{id:guid}")]
         public async Task<IActionResult> GetById(
             [FromRoute] Guid id,
@@ -50,6 +52,7 @@ namespace AccountingSystem.Controllers
             throw new NotImplementedException();
         }
 
+        [Authorize(Roles = UserRole.ManageCurrency)]
         [HttpPost]
         public async Task<IActionResult> Create(
             [FromBody] CreateCurrencyDto model,
@@ -65,22 +68,24 @@ namespace AccountingSystem.Controllers
             return CreatedAtAction(nameof(GetById), new { id = currency.Id }, currency);
         }
 
+        [Authorize(Roles = UserRole.ManageCurrency)]
         [HttpPut("{id:guid}")]
         public async Task<IActionResult> Update(
             [FromRoute] Guid id,
             [FromBody] UpdateCurrencyDto model,
             [FromServices] IValidator<UpdateCurrencyDto> validator)
         {
-            var result = await validator.ValidateUpdateAsync(model, id);
-            if (!result.IsValid)
+            var result = await validator.ValidateAsync(model, model.CancellationToken);
+            if (!result.IsValid || id == Guid.Empty)
             {
-                return this.InvalidRequest(result);
+                return this.InvalidRequest(result, routeId: id);
             }
 
-            await _currencyService.UpdateCurrencyAsync(model);
+            await _currencyService.UpdateCurrencyAsync(id, model);
             return NoContent();
         }
 
+        [Authorize(Roles = UserRole.ManageCurrency)]
         [HttpDelete("{id:guid}")]
         public async Task<IActionResult> Delete(
             [FromRoute] Guid id,

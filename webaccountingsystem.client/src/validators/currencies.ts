@@ -23,7 +23,6 @@ export const createCurrencyRules = {
 
 export const updateCurrencyRules = {
   ...createCurrencyRules,
-  id: [['$requiredGuid', 'معرّف العملة مطلوب.']],
 } satisfies Rules
 
 export const currencyFilterRules = pagedFilterRules

@@ -10,11 +10,9 @@ namespace WebAccountingSystem.Server.Validators.Bills
     {
         public UpdateBillValidator()
         {
-            RuleFor(x => x.Id).NotEmpty().WithMessage("معرّف الفاتورة مطلوب.");
-
             RuleFor(x => x.BillNumber).GreaterThan(0).WithMessage("يجب أن يكون رقم الفاتورة أكبر من صفر.");
 
-            Include(new CommandValidator());
+            Include(new CommandValidator<UpdateBillDto>(x => x.Notes));
 
             RuleFor(x => x.BillType).Cascade(CascadeMode.Stop)
                 .NotEmpty().WithMessage("نوع الفاتورة مطلوب.")

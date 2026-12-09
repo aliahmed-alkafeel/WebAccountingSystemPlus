@@ -12,7 +12,6 @@ export const createCategoryRules = categoryRules
 
 export const updateCategoryRules = {
   ...categoryRules,
-  id: [['$requiredGuid', 'معرّف التصنيف مطلوب.']],
 } satisfies Rules
 
 export const categoryFilterRules = pagedFilterRules

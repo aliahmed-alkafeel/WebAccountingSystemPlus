@@ -1,4 +1,6 @@
+using AccountingSystem.Entities;
 using AccountingSystem.Services.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AccountingSystem.Controllers
@@ -14,6 +16,7 @@ namespace AccountingSystem.Controllers
             _groupService = groupService;
         }
 
+        [Authorize(Roles = UserRole.ManageGroups)]
         [HttpGet]
         public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
         {

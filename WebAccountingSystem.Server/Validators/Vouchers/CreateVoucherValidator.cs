@@ -9,7 +9,7 @@ namespace WebAccountingSystem.Server.Validators.Vouchers
     {
         public CreateVoucherValidator()
         {
-            Include(new CommandValidator());
+            Include(new CommandValidator<CreateVoucherDto>(x => x.Notes));
 
             RuleFor(x => x.VoucherType).Cascade(CascadeMode.Stop)
                 .NotEmpty().WithMessage("نوع السند مطلوب.")
@@ -24,6 +24,12 @@ namespace WebAccountingSystem.Server.Validators.Vouchers
             RuleFor(x => x.Amount).Cascade(CascadeMode.Stop)
                 .NotNull().WithMessage("مبلغ السند مطلوب.")
                 .GreaterThan(0).WithMessage("يجب أن يكون مبلغ السند أكبر من صفر.");
+
+            RuleFor(x => x.CurrencyEqualValue).Cascade(CascadeMode.Stop)
+                .GreaterThan(0m).WithMessage("يجب أن يكون سعر الصرف أكبر من صفر.")
+                .PrecisionScale(18, 6, ignoreTrailingZeros: true).WithMessage("يجب ألا يتجاوز سعر الصرف 12 رقماً قبل الفاصلة و6 أرقام بعدها.");
+
+            RuleFor(x => x.Date).NotEmpty().WithMessage("تاريخ السند مطلوب.");
         }
     }
 }

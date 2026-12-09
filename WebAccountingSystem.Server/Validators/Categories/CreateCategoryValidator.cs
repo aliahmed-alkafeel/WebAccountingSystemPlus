@@ -8,7 +8,7 @@ namespace WebAccountingSystem.Server.Validators.Categories
     {
         public CreateCategoryValidator()
         {
-            Include(new CommandValidator());
+            Include(new CommandValidator<CreateCategoryDto>(x => x.Notes));
 
             RuleFor(x => x.Name).Cascade(CascadeMode.Stop)
                 .NotEmpty().WithMessage("اسم التصنيف مطلوب.")

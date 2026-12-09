@@ -8,9 +8,7 @@ namespace WebAccountingSystem.Server.Validators.AccountsTree
     {
         public UpdateAccountsTreeValidator()
         {
-            RuleFor(x => x.Id).NotEmpty().WithMessage("معرّف الحساب مطلوب.");
-
-            Include(new CommandValidator());
+            Include(new CommandValidator<UpdateAccountsTreeDto>(x => x.Notes));
 
             RuleFor(x => x.AccountCode).Cascade(CascadeMode.Stop)
                 .NotEmpty().WithMessage("رمز الحساب مطلوب.")
@@ -23,9 +21,7 @@ namespace WebAccountingSystem.Server.Validators.AccountsTree
             RuleFor(x => x.ParentGuid)
                 .Cascade(CascadeMode.Stop)
                 .NotEqual(Guid.Empty)
-                .WithMessage("معرّف الحساب الأب غير صالح.")
-                .Must((account, parentId) => parentId != account.Id)
-                .WithMessage("لا يمكن أن يكون الحساب أباً لنفسه.");
+                .WithMessage("معرّف الحساب الأب غير صالح.");
         }
     }
 }

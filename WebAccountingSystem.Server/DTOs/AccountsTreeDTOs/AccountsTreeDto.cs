@@ -12,6 +12,10 @@ namespace AccountingSystem.DTOs
 {
     public class AccountsTreeDto : BaseDto
     {
+        public Guid Id { get; set; }
+
+        public string Notes { get; set; } = string.Empty;
+
         public Guid? ParentGuid { get; set; }
 
         public string AccountCode { get; set; } = null!;

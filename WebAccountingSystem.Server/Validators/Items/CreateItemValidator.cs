@@ -8,7 +8,7 @@ namespace WebAccountingSystem.Server.Validators.Items
     {
         public CreateItemValidator()
         {
-            Include(new CommandValidator());
+            Include(new CommandValidator<CreateItemDto>(x => x.Notes));
 
             RuleFor(x => x.CategoryGuid).NotEmpty().WithMessage("معرّف التصنيف مطلوب.");
 

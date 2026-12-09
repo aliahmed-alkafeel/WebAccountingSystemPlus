@@ -10,6 +10,8 @@ namespace AccountingSystem.Entities
         public Guid GroupGuid { get; set; }
         public string FirstName { get; set; } = null!;
         public string LastName { get; set; } = null!;
+        public string? RefreshToken { get; set; }
+        public DateTime RefreshTokenExpiryTime { get; set; }
         public DateTime EmployeeStartingDate { get; set; }
         public DateTime? EmployeeEndingDate { get; set; }
         [ForeignKey(nameof(GroupGuid))]

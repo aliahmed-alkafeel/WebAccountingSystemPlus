@@ -8,9 +8,7 @@ namespace WebAccountingSystem.Server.Validators.Items
     {
         public UpdateItemValidator()
         {
-            RuleFor(x => x.Id).NotEmpty().WithMessage("معرّف المادة مطلوب.");
-
-            Include(new CommandValidator());
+            Include(new CommandValidator<UpdateItemDto>(x => x.Notes));
 
             RuleFor(x => x.CategoryGuid).NotEmpty().WithMessage("معرّف التصنيف مطلوب.");
 

@@ -8,7 +8,7 @@ namespace WebAccountingSystem.Server.Validators.Currencies
     {
         public CreateCurrencyValidator()
         {
-            Include(new CommandValidator());
+            Include(new CommandValidator<CreateCurrencyDto>(x => x.Notes));
 
             RuleFor(x => x.CurrencyName).Cascade(CascadeMode.Stop)
                 .NotEmpty().WithMessage("اسم العملة مطلوب.")

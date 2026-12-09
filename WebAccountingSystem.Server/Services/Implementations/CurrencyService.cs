@@ -161,7 +161,7 @@ namespace AccountingSystem.Services.Implementations
             return await GetCurrencyByIdAsync(currency.Id, cancellationToken);
         }
 
-        public async Task<CurrencyDto> UpdateCurrencyAsync(UpdateCurrencyDto model)
+        public async Task<CurrencyDto> UpdateCurrencyAsync(Guid id, UpdateCurrencyDto model)
         {
             if (model == null)
             {
@@ -169,18 +169,18 @@ namespace AccountingSystem.Services.Implementations
                 throw new ArgumentNullException(nameof(model), "بيانات العملة مطلوبة.");
             }
 
-            _logger.LogDebug($"CurrencyService: UpdateCurrencyAsync started for currency ID {model.Id}.");
+            _logger.LogDebug($"CurrencyService: UpdateCurrencyAsync started for currency ID {id}.");
 
             var cancellationToken = model.CancellationToken;
 
             var currency = await _unitOfWork.Repository<Currency>()
                 .Select()
-                .FirstOrDefaultAsync(c => c.Id == model.Id, cancellationToken);
+                .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
 
             if (currency == null)
             {
-                _logger.LogWarn($"CurrencyService: Currency with ID {model.Id} was not found for update.");
-                throw new CurrencyNotFoundException(model.Id);
+                _logger.LogWarn($"CurrencyService: Currency with ID {id} was not found for update.");
+                throw new CurrencyNotFoundException(id);
             }
 
             var currencyEqual = model.IsMain ? 1m : model.CurrencyEqual;
@@ -210,7 +210,7 @@ namespace AccountingSystem.Services.Implementations
                 // تعيين عملة أخرى كرئيسية.
                 // يجب التأكد من إمكانية إلغاء رئاسة العملة الرئيسية الحالية.
                 if (await DemoteCurrentMainCurrencyAsync(
-                        model.Id, "تعيين عملة أخرى كعملة رئيسية", cancellationToken))
+                        id, "تعيين عملة أخرى كعملة رئيسية", cancellationToken))
                 {
                     // حفظ إلغاء الرئاسة أولاً لتجنب تعارض الفهرس الفريد.
                     await _unitOfWork.SaveChangesAsync(cancellationToken);

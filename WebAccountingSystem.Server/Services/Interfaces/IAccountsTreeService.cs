@@ -16,7 +16,7 @@ namespace AccountingSystem.Services.Interfaces
         Task<PagedResultDto<AccountsTreeDto, AccountsTreeFilterDto>> GetPagedAccountsAsync(AccountsTreeFilterDto filter);
         Task<AccountsTreeDto> GetAccountByIdAsync(Guid id, CancellationToken cancellationToken = default);
         Task<AccountsTreeDto> CreateAccountAsync(CreateAccountsTreeDto model);
-        Task<AccountsTreeDto> UpdateAccountAsync(UpdateAccountsTreeDto model);
+        Task<AccountsTreeDto> UpdateAccountAsync(Guid id, UpdateAccountsTreeDto model);
         Task<AccountsTreeDto> DeleteAccountAsync(Guid modelId, CancellationToken cancellationToken = default);
     }
 }

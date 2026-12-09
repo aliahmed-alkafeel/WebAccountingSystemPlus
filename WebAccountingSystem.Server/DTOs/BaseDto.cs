@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using WebAccountingSystem.Server.DTOs;
 namespace AccountingSystem.DTOs
 {
-    public class BaseDto : CommandAndDtoWrapper
+    public class BaseDto : Payload
     {
         public Guid CreatedUserId { get; set; }
     }

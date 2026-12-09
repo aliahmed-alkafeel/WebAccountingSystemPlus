@@ -15,21 +15,23 @@ async function login() {
   if (submitting.value) return
   error.value = ''
   submitting.value = true
-
   try {
-    await axios.post('/api/auth/login', {
-      username: username.value.trim(),
-      password: password.value,
-      rememberMe: rememberMe.value,
+    const login = await axios.post('/api/authentication/login', {
+    username: username.value.trim(),
+    password: password.value,
+    rememberMe: rememberMe.value
     })
 
+    localStorage.setItem('token', login.data.token)
     const returnTo = route.query.returnTo
     const name =
       typeof returnTo === 'string' && returnTo !== 'login' && router.hasRoute(returnTo)
         ? returnTo
         : 'categories'
     await router.replace({ name })
-  } catch (cause) {
+  }
+
+  catch (cause) {
     error.value =
       axios.isAxiosError(cause) && cause.response?.status === 401
         ? 'اسم المستخدم أو كلمة المرور غير صحيحة.'
@@ -118,10 +120,7 @@ async function login() {
   place-items: center;
   min-height: 100dvh;
   padding: 1rem;
-  background:
-    radial-gradient(ellipse at 72% 0%, rgba(var(--v-theme-accent), 0.10), transparent 62%),
-    radial-gradient(ellipse at 10% 100%, rgba(var(--v-theme-primary), 0.05), transparent 56%),
-    rgb(var(--v-theme-background));
+  background: rgb(var(--v-theme-background));
 }
 
 .login-card {

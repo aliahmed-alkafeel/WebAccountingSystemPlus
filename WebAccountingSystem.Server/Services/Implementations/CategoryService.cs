@@ -134,7 +134,7 @@ namespace AccountingSystem.Services.Implementations
             return await GetCategoryByIdAsync(category.Id, cancellationToken);
         }
 
-        public async Task<CategoryDto> UpdateCategoryAsync(UpdateCategoryDto model)
+        public async Task<CategoryDto> UpdateCategoryAsync(Guid id, UpdateCategoryDto model)
         {
             if (model == null)
             {
@@ -142,18 +142,18 @@ namespace AccountingSystem.Services.Implementations
                 throw new ArgumentNullException(nameof(model), "بيانات التصنيف مطلوبة.");
             }
 
-            _logger.LogDebug($"CategoryService: UpdateCategoryAsync started for category ID {model.Id}.");
+            _logger.LogDebug($"CategoryService: UpdateCategoryAsync started for category ID {id}.");
 
             var cancellationToken = model.CancellationToken;
 
             var category = await _unitOfWork.Repository<Category>()
                 .Select()
-                .FirstOrDefaultAsync(c => c.Id == model.Id, cancellationToken);
+                .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
 
             if (category == null)
             {
-                _logger.LogWarn($"CategoryService: Category with ID {model.Id} was not found for update.");
-                throw new CategoryNotFoundException(model.Id);
+                _logger.LogWarn($"CategoryService: Category with ID {id} was not found for update.");
+                throw new CategoryNotFoundException(id);
             }
 
             category.Name = model.Name;
@@ -181,7 +181,6 @@ namespace AccountingSystem.Services.Implementations
 
                     _unitOfWork.Repository<Item>().Update(item);
                 }
-
             }
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 

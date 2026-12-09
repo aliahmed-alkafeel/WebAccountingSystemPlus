@@ -10,7 +10,7 @@ namespace WebAccountingSystem.Server.Validators.GroupRoles
         {
             RuleFor(x => x.Id).NotEmpty().WithMessage("معرّف ارتباط المجموعة بالدور مطلوب.");
 
-            Include(new CommandValidator());
+            Include(new CommandValidator<UpdateGroupRoleDto>(x => x.Notes));
 
             RuleFor(x => x.RoleGuid).NotEmpty().WithMessage("معرّف الدور مطلوب.");
 

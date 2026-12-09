@@ -8,7 +8,7 @@ namespace WebAccountingSystem.Server.Validators.Employees
     {
         public CreateEmployeeValidator()
         {
-            Include(new CommandValidator());
+            Include(new CommandValidator<CreateEmployeeDto>(x => x.Notes));
 
             RuleFor(x => x.GroupGuid).NotEmpty().WithMessage("معرّف المجموعة مطلوب.");
 

@@ -97,9 +97,14 @@ async function loadItems(options: TableOptions) {
         ? `${sort.key}_${sort.order}`
         : undefined
 
+    const token = localStorage.getItem('token')
+
     const { data } = await axios.get<PagedResponse>(props.endpoint, {
       signal: controller.signal,
-      headers: { Accept: 'application/json' },
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`
+      },
       params: {
         ...props.query,
         page: options.page,

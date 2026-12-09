@@ -91,11 +91,11 @@ function clearFilters() {
   padding: clamp(0.75rem, 1.8vw, 1.125rem);
   border: 1px solid rgb(var(--v-theme-outline));
   border-radius: 1rem;
-  background: rgb(var(--v-theme-surface));
+  background: rgb(var(--v-theme-surface-muted));
 }
 
 .entity-filters :deep(.v-field) {
   border-radius: 0.625rem;
-  background: rgb(var(--v-theme-surface-muted));
+  background: rgb(var(--v-theme-surface));
 }
 </style>

@@ -9,6 +9,8 @@ namespace AccountingSystem.DTOs
 {
     public class CreateAccountsTreeDto : BaseCommand
     {
+        public string Notes { get; set; } = string.Empty;
+
         public Guid? ParentGuid { get; set; }
 
         public string AccountCode { get; set; } = null!;

@@ -8,7 +8,7 @@ namespace WebAccountingSystem.Server.Validators.GroupRoles
     {
         public CreateGroupRoleValidator()
         {
-            Include(new CommandValidator());
+            Include(new CommandValidator<CreateGroupRoleDto>(x => x.Notes));
 
             RuleFor(x => x.RoleGuid).NotEmpty().WithMessage("معرّف الدور مطلوب.");
 

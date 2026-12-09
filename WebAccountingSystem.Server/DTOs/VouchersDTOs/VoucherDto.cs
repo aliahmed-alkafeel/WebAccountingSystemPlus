@@ -11,6 +11,10 @@ namespace AccountingSystem.DTOs
 {
     public class VoucherDto : BaseDto
     {
+        public Guid Id { get; set; }
+
+        public string Notes { get; set; } = string.Empty;
+
         public Guid AccountTreeGuid { get; set; }
 
         public string VoucherNumber { get; set; } = null!;
