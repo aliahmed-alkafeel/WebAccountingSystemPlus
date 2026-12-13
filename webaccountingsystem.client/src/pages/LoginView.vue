@@ -22,7 +22,7 @@ async function login() {
     rememberMe: rememberMe.value
     })
 
-    localStorage.setItem('token', login.data.token)
+    localStorage.setItem('token', login.data.token.accessToken)
     const returnTo = route.query.returnTo
     const name =
       typeof returnTo === 'string' && returnTo !== 'login' && router.hasRoute(returnTo)

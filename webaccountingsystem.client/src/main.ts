@@ -11,8 +11,14 @@ import App from './App.vue'
 import router from './router/router'
 import { theme } from './theme'
 import { validationAliases } from './validators/aliases'
+import { aliases, mdi } from 'vuetify/iconsets/mdi'
 
 const vuetify = createVuetify({
+  icons:{
+  defaultSet: 'mdi',
+  aliases,
+  sets:{mdi},
+  },
   components,
   directives,
   theme,

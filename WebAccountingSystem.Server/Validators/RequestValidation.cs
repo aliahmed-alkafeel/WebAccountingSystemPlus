@@ -33,9 +33,7 @@ namespace WebAccountingSystem.Server.Validators
             {
                 if (entry.Errors.Count > 0)
                 {
-                    modelState.AddModelError(field, string.IsNullOrEmpty(field)
-                        ? "بيانات الطلب مطلوبة أو تنسيقها غير صحيح."
-                        : "قيمة الحقل مفقودة أو تنسيقها غير صحيح.");
+                    modelState.AddModelError(field, "بيانات الطلب مطلوبة أو تنسيقها غير صحيح.");
                 }
             }
 

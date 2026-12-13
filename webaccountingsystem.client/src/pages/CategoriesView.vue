@@ -23,7 +23,7 @@ const columns: Column[] = [
 <template>
   <section>
     <h1 class="text-h5 mb-4">الأصناف</h1>
-    <InsertEntity></InsertEntity>
+    <InsertEntity type="صنف"></InsertEntity>
     <EntityFilters search-label="اسم الصنف" :filters="filters" @apply="query = $event" />
     <EntityList endpoint="/api/categories/GetPaged" :columns="columns" :query="query" ></EntityList>
   </section>

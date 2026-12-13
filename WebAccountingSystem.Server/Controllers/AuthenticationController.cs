@@ -18,7 +18,6 @@ namespace AccountingSystem.Controllers
             _authService = authService;
         }
 
-        [AllowAnonymous]
         [HttpPost("login")]
         public async Task<IActionResult> Login(
             [FromBody] LoginDto model,
@@ -32,7 +31,7 @@ namespace AccountingSystem.Controllers
             if (!await _authService.ValidateUser(model)) return Unauthorized();
             return Ok(new
             {
-                Token = await _authService.CreateToken()
+                Token = await _authService.CreateToken(populateExp: true)
             });
         }
 

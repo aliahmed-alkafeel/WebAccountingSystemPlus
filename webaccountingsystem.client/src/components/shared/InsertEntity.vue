@@ -1,9 +1,15 @@
 <script setup lang="ts">
-import SvgIcon from '@jamescoyle/vue-icon'
-import { mdiPlus } from '@mdi/js'
+const props = defineProps<{type:string}>();
 </script>
 
 <template>
-  <SvgIcon type="mdi" :path="mdiPlus" />
-  <span class="ml-2">إضافة</span>
+  <v-btn
+    color="primary"
+    variant="flat"
+    rounded="lg"
+    prepend-icon="mdi-plus"
+    class="font-weight-bold"
+  >
+    إضافة {{ props.type }}
+  </v-btn>
 </template>
