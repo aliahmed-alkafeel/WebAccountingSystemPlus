@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import {InsertEntity} from './shared/InsertEntity.vue'} 
 defineProps<{ title: string }>()
 </script>
 
 <template>
-  <span>{{ title }}</span>
-  <InsertEntity />
+  <header class="d-flex flex-wrap align-center justify-space-between ga-3 mb-4">
+    <h1 class="text-h5">{{ title }}</h1>
+    <slot />
+  </header>
 </template>

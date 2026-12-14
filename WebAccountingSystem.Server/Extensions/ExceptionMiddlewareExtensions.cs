@@ -32,6 +32,7 @@ namespace AccountingSystem.Extensions
                         context.Response.StatusCode = contextFeature.Error switch
                         {
                             ConflictException => StatusCodes.Status409Conflict,
+                            RefreshTokenBadRequest => StatusCodes.Status401Unauthorized,
                             BadRequestException => StatusCodes.Status400BadRequest,
                             NotFoundException => StatusCodes.Status404NotFound,
                             _ => StatusCodes.Status500InternalServerError

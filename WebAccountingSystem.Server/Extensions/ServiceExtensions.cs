@@ -15,6 +15,7 @@ using Microsoft.IdentityModel.Tokens;
 using NLog;
 using RestaurantManagement.Areas.Dashboard.Services;
 using System.Text;
+using WebAccountingSystem.Server.Filters;
 using WebAccountingSystem.Server.Validators;
 using WebAccountingSystem.Server.Validators.Employees;
 
@@ -26,6 +27,7 @@ namespace AccountingSystem.Extensions
         {
 
             builder.Services.ConfigureApplicationServices();
+            builder.Services.ConfigureFilters();
             builder.Services.AddAuthentication();
             builder.Services.ConfigureIdentity();
             builder.Services.ConfigureJWT(builder.Configuration);
@@ -79,6 +81,11 @@ namespace AccountingSystem.Extensions
             services.AddScoped<IEmployeeService, EmployeeService>();
             services.AddScoped<IGroupService, GroupService>();
         }
+        private static void ConfigureFilters(this IServiceCollection services)
+        {
+            services.AddScoped<ValidateOriginFilter>();
+        }
+
         public static void ConfigureIdentity(this IServiceCollection services)
         {
             services.AddIdentity<Employee, IdentityRole<Guid>>(o =>

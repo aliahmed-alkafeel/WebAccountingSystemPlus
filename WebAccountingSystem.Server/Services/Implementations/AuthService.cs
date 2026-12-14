@@ -24,19 +24,16 @@ namespace AccountingSystem.Services.Implementations
         private readonly IConfiguration _configuration;
         private Employee? _employee;
         private readonly IUnitOfWork _unitOfWork;
-        private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly ILoggerManager _logger;
         public AuthService(
             UserManager<Employee> userManager,
             IConfiguration configuration,
             IUnitOfWork unitOfWork,
-            IHttpContextAccessor httpContextAccessor,
             ILoggerManager logger)
         {
             _userManager = userManager;
             _configuration = configuration;
             _unitOfWork = unitOfWork;
-            _httpContextAccessor = httpContextAccessor;
             _logger = logger;
         }
 
@@ -44,7 +41,9 @@ namespace AccountingSystem.Services.Implementations
         {
             _employee = await _userManager.FindByNameAsync(loginViewModel.UserName);
             var result = (_employee != null
-                && await _userManager.CheckPasswordAsync(_employee, loginViewModel.Password));
+                && await _userManager.CheckPasswordAsync(_employee, loginViewModel.Password)
+                && !_employee.IsDeleted
+                && _employee.EmployeeEndingDate == null);
             if (!result)
             {
                 _logger.LogWarn($"AuthService: LoginAsync failed for user {loginViewModel.UserName}.");
@@ -52,12 +51,27 @@ namespace AccountingSystem.Services.Implementations
             }
             return result;
         }
-        public async Task LogoutAsync()
+        public async Task LogoutAsync(string refreshToken, CancellationToken cancellationToken)
         {
             _logger.LogDebug("AuthService: LogoutAsync started.");
-            
-            await _httpContextAccessor.HttpContext!.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
 
+            var hashedToken = HashRefreshToken(refreshToken);
+
+            var employee = await _userManager.Users
+                .SingleOrDefaultAsync(x => x.RefreshToken == hashedToken, cancellationToken);
+
+            if (employee == null)
+            {
+            _logger.LogWarn("AuthService: User have not logged in try to logout.");
+            return;
+            }
+            employee.RefreshToken = null;
+            employee.RefreshTokenExpiryTime = DateTime.MinValue;
+            var result = await _userManager.UpdateAsync(employee);
+            if (!result.Succeeded)
+            {
+                throw new InvalidOperationException("Failed to clear refresh token.");
+            }
             _logger.LogInfo("AuthService: User logged out successfully.");
         }
         public async Task<TokenDto> CreateToken(bool populateExp)
@@ -67,12 +81,18 @@ namespace AccountingSystem.Services.Implementations
             var tokenOptions = GenerateTokenOptions(signinCredentials, claims);
 
             var refreshToken = GenerateRefreshToken();
-            _employee!.RefreshToken = refreshToken;
+            _employee!.RefreshToken = HashRefreshToken(refreshToken);
             if (populateExp)
             {
                 _employee.RefreshTokenExpiryTime = DateTime.Now.AddDays(7);
             }
-            await _userManager.UpdateAsync(_employee);
+            var result = await _userManager.UpdateAsync(_employee);
+
+            if (!result.Succeeded)
+            {
+                throw new InvalidOperationException("Failed to save refresh token.");
+            }
+
             var accessToken = new JwtSecurityTokenHandler().WriteToken(tokenOptions);
             return new TokenDto
             {
@@ -90,7 +110,8 @@ namespace AccountingSystem.Services.Implementations
         {
             var claims = new List<Claim>
             {
-                new Claim(ClaimTypes.Name, _employee!.UserName!)
+                new Claim(ClaimTypes.NameIdentifier, _employee!.Id.ToString()),
+                new Claim(ClaimTypes.Name, _employee!.UserName!),
             };
             var group = await _unitOfWork.Repository<Group>()
                 .NoTrackingSelect()
@@ -133,44 +154,65 @@ namespace AccountingSystem.Services.Implementations
                 return Convert.ToBase64String(randomNumber);
             }
         }
-        private ClaimsPrincipal GetPrincipalFromExpiredToken(string token)
-        {
-            var jwtSettings = _configuration.GetSection("JwtSettings");
-            var tokenValidationParameters = new TokenValidationParameters
-            {
-                ValidateIssuer = true,
-                ValidateAudience = true,
-                ValidateIssuerSigningKey = true,
-                IssuerSigningKey = new SymmetricSecurityKey
-                (Encoding.UTF8.GetBytes(Environment.GetEnvironmentVariable("SECRET")!)),
-                ValidateLifetime = false,
-                ValidIssuer = jwtSettings["validIssuer"],
-                ValidAudience = jwtSettings["validAudience"],
-            };
-            var tokenHandler = new JwtSecurityTokenHandler();
-            var principal = tokenHandler.ValidateToken
-                (token, tokenValidationParameters, out SecurityToken securityToken);
-            var jwtSecurityToken = securityToken as JwtSecurityToken;
-            if(jwtSecurityToken == null || !jwtSecurityToken.Header.Alg.Equals(
-                SecurityAlgorithms.HmacSha256, StringComparison.InvariantCultureIgnoreCase))
-            {
-                _logger.LogWarn("AuthService: Invalid token.");
-                throw new SecurityTokenException("Invalid token");
-            }
-            return principal;
-        }
+        //private ClaimsPrincipal GetPrincipalFromExpiredToken(string token)
+        //{
+        //    var jwtSettings = _configuration.GetSection("JwtSettings");
+        //    var tokenValidationParameters = new TokenValidationParameters
+        //    {
+        //        ValidateIssuer = true,
+        //        ValidateAudience = true,
+        //        ValidateIssuerSigningKey = true,
+        //        IssuerSigningKey = new SymmetricSecurityKey
+        //        (Encoding.UTF8.GetBytes(Environment.GetEnvironmentVariable("SECRET")!)),
+        //        ValidateLifetime = false,
+        //        ValidIssuer = jwtSettings["validIssuer"],
+        //        ValidAudience = jwtSettings["validAudience"],
+        //    };
+        //    var tokenHandler = new JwtSecurityTokenHandler();
+        //    var principal = tokenHandler.ValidateToken
+        //        (token, tokenValidationParameters, out SecurityToken securityToken);
+        //    var jwtSecurityToken = securityToken as JwtSecurityToken;
+        //    if(jwtSecurityToken == null || !jwtSecurityToken.Header.Alg.Equals(
+        //        SecurityAlgorithms.HmacSha256, StringComparison.InvariantCultureIgnoreCase))
+        //    {
+        //        _logger.LogWarn("AuthService: Invalid token.");
+        //        throw new SecurityTokenException("Invalid token");
+        //    }
+        //    return principal;
+        //}
 
-        public async Task<TokenDto> RefreshToken(RequestTokenDto tokenDto)
+        public async Task<TokenDto> RefreshToken(string refreshToken, CancellationToken cancellationToken)
         {
-            var principal = GetPrincipalFromExpiredToken(tokenDto.AccessToken);
-            var employee = await _userManager.FindByNameAsync(principal.Identity!.Name!);
-            if(employee == null || employee.RefreshToken != tokenDto.RefreshToken || 
+            var hashedToken = HashRefreshToken(refreshToken);
+            var employee = await _userManager.Users
+                .SingleOrDefaultAsync(x => x.RefreshToken == hashedToken, cancellationToken);
+            if (employee == null ||
+                employee.IsDeleted ||
+                employee.EmployeeEndingDate.HasValue ||
                 employee.RefreshTokenExpiryTime <= DateTime.Now)
             {
+                _logger.LogWarn("AuthService: Invalid or expired refresh token.");
                 throw new RefreshTokenBadRequest();
             }
             _employee = employee;
-            return await CreateToken(false);
+            return await CreateToken(populateExp: false);
+        }
+        private string HashRefreshToken(string token)
+        {
+            var bytes = Encoding.UTF8.GetBytes(token);
+            var hash = SHA256.HashData(bytes);
+
+            return Convert.ToHexString(hash);
+        }
+        private CookieOptions GetCookieOptions()
+        {
+            return new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = true,
+                SameSite = SameSiteMode.Strict,
+                Path = "/api"
+            };
         }
     }
 }

@@ -13,6 +13,10 @@ namespace WebAccountingSystem.Server.Data.Configurations
             builder.ToTable("AppRoles");
 
             builder.Property(x => x.RoleName).IsRequired();
+
+            builder.HasIndex(x => new { x.RoleName, x.IsDeleted, x.DeletedAt })
+                .IsUnique()
+                .HasFilter(null);
         }
     }
 }

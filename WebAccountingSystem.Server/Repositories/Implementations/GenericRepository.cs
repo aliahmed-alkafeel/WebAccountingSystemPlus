@@ -55,7 +55,7 @@ namespace Data.Repositories.Implementations
 
         public async Task AddAsync(T obj, CancellationToken cancellationToken = default)
         {
-            //obj.CreatedById = userId!.Value;
+            obj.CreatedById = userId!.Value;
             obj.CreatedAt = DateTime.Now;
             await _dbSet.AddAsync(obj, cancellationToken);
         }

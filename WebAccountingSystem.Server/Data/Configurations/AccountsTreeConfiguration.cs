@@ -17,6 +17,10 @@ namespace WebAccountingSystem.Server.Data.Configurations
 
             builder.Property(x => x.AccountCode).HasMaxLength(50).IsRequired();
 
+            builder.HasIndex(x => new { x.AccountCode, x.IsDeleted, x.DeletedAt })
+                .IsUnique()
+                .HasFilter(null);
+
             builder.Property(x => x.AccountName).HasMaxLength(200).IsRequired();
 
             builder.Property(x => x.IsLeaf).IsRequired();

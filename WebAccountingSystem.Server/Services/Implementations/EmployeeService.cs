@@ -23,18 +23,15 @@ namespace AccountingSystem.Services.Implementations
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly UserManager<Employee> _userManager;
-        private readonly IPasswordHasher<Employee> _passwordHasher;
         private readonly ILoggerManager _logger;
 
         public EmployeeService(
             IUnitOfWork unitOfWork,
             UserManager<Employee> userManager,
-            IPasswordHasher<Employee> passwordHasher,
             ILoggerManager logger)
         {
             _unitOfWork = unitOfWork;
             _userManager = userManager;
-            _passwordHasher = passwordHasher;
             _logger = logger;
         }
 
@@ -72,7 +69,8 @@ namespace AccountingSystem.Services.Implementations
                 PhoneNumber = employee.PhoneNumber,
                 EmployeeStartingDate = employee.EmployeeStartingDate,
                 EmployeeEndingDate = employee.EmployeeEndingDate,
-                Group = new GroupDto { Id = employee.Group.Id, GroupName = employee.Group.GroupName }
+                Group = new GroupDto { Id = employee.Group.Id, GroupName = employee.Group.GroupName },
+                Notes = employee.Notes,
             });
         }
 
@@ -176,8 +174,8 @@ namespace AccountingSystem.Services.Implementations
                 throw new GroupNotFoundException(model.GroupGuid);
             }
             var phoneExists = await _unitOfWork.Repository<Employee>()
-    .NoTrackingSelect()
-    .AnyAsync(e => e.PhoneNumber == model.PhoneNumber, cancellationToken);
+                              .NoTrackingSelect()
+                              .AnyAsync(e => e.PhoneNumber == model.PhoneNumber, cancellationToken);
 
             if (phoneExists)
             {
@@ -247,21 +245,18 @@ namespace AccountingSystem.Services.Implementations
                 _logger.LogWarn($"EmployeeService: Employee with ID {id} was not found for update.");
                 throw new EmployeeNotFoundException(id);
             }
+            var phoneExists = await _unitOfWork.Repository<Employee>()
+               .NoTrackingSelect()
+                  .AnyAsync(e =>
+                   e.Id != id &&
+                   e.PhoneNumber == model.PhoneNumber,
+                   cancellationToken);
 
-            var isDuplicate = await _unitOfWork.Repository<Employee>()
-                .NoTrackingSelect()
-                .AnyAsync(e =>
-                    e.Id != id &&
-                    (e.Email == model.Email ||
-                     e.UserName == model.UserName),
-                    cancellationToken);
-
-            if (isDuplicate)
+            if (phoneExists)
             {
-                _logger.LogWarn($"EmployeeService: Employee with ID {id} was not updated because another employee uses the same email or username.");
-                throw new InvalidOperationException("لا يمكن تعديل الموظف لأن موظفاً آخر يستخدم نفس البريد الإلكتروني أو اسم المستخدم.");
+                throw new ConflictException(
+                    "رقم الهاتف مستخدم من قبل موظف آخر.");
             }
-
             var group = await _unitOfWork.Repository<Group>()
                 .NoTrackingSelect()
                 .FirstOrDefaultAsync(g => g.Id == model.GroupGuid, cancellationToken);
@@ -281,13 +276,44 @@ namespace AccountingSystem.Services.Implementations
             employee.EmployeeEndingDate = model.EmployeeEndingDate?.Date;
             employee.PhoneNumber = model.PhoneNumber;
             employee.GroupGuid = model.GroupGuid;
+            employee.Notes = model.Notes;
 
+            IdentityResult result;
 
-            _unitOfWork.Repository<Employee>().Update(employee);
+            if (!string.IsNullOrWhiteSpace(model.Password))
+            {
+                employee.RefreshToken = null;
+                employee.RefreshTokenExpiryTime = DateTime.MinValue;
 
-            // الحفظ بدون تغيير فعلي لا يُعد فشلاً؛ الأخطاء الحقيقية تُرمى كاستثناءات.
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+                var token = await _userManager
+                    .GeneratePasswordResetTokenAsync(employee);
 
+                result = await _userManager.ResetPasswordAsync(
+                    employee, token, model.Password);
+            }
+            else
+            {
+                result = await _userManager.UpdateAsync(employee);
+            }
+
+            if (!result.Succeeded)
+            {
+                var errors = result.Errors.ToArray();
+
+                var message = string.Join("، ",
+                    errors.Select(error => error.Description));
+
+                _logger.LogWarn($"EmployeeService: Update failed. {message}");
+
+                var hasDuplicate = errors.Any(error =>
+                    error.Code == nameof(IdentityErrorDescriber.DuplicateUserName) ||
+                    error.Code == nameof(IdentityErrorDescriber.DuplicateEmail));
+
+                if (hasDuplicate)
+                    throw new ConflictException(message);
+
+                throw new BadRequestException(message);
+            }
             _logger.LogInfo($"EmployeeService: Employee with ID {employee.Id} updated successfully.");
             return await GetEmployeeByIdAsync(employee.Id, cancellationToken);
         }
@@ -325,7 +351,8 @@ namespace AccountingSystem.Services.Implementations
             }
 
             employee.EmployeeEndingDate = DateTime.Now.Date;
-
+            employee.RefreshToken = null;
+            employee.RefreshTokenExpiryTime = DateTime.MinValue;
             var terminated = await _unitOfWork.SaveChangesAsync(cancellationToken) > 0;
 
             if (terminated)
@@ -372,6 +399,9 @@ namespace AccountingSystem.Services.Implementations
             }
 
             var deletedEmployee = ToDto(employee);
+
+            employee.RefreshToken = null;
+            employee.RefreshTokenExpiryTime = DateTime.MinValue;
 
             _unitOfWork.Repository<Employee>().Delete(employee);
 

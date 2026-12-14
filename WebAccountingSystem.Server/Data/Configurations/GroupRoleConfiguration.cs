@@ -12,6 +12,10 @@ namespace WebAccountingSystem.Server.Data.Configurations
 
             builder.ToTable("GroupRoles");
 
+            builder.HasIndex(x => new { x.GroupGuid, x.RoleGuid, x.DeletedAt, x.IsDeleted })
+                .IsUnique()
+                .HasFilter(null);
+
             builder.HasOne(x => x.Group)
                 .WithMany(x => x.GroupRoles)
                 .HasForeignKey(x => x.GroupGuid)

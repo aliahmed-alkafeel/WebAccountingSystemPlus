@@ -6,7 +6,6 @@ export interface TokenDto {
 export interface LoginDto {
   userName: string
   password: string
-  rememberMe: boolean 
 }
 
 export interface LoginResponse {

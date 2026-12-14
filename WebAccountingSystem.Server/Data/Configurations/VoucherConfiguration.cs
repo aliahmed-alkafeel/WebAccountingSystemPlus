@@ -17,6 +17,10 @@ namespace WebAccountingSystem.Server.Data.Configurations
 
             builder.Property(x => x.VoucherNumber).HasMaxLength(50).IsRequired();
 
+            builder.HasIndex(x => new { x.VoucherNumber, x.IsDeleted, x.DeletedAt })
+                .IsUnique()
+                .HasFilter(null);
+
             builder.Property(x => x.VoucherType).HasMaxLength(20).IsRequired();
 
             builder.Property(x => x.Amount).IsRequired();

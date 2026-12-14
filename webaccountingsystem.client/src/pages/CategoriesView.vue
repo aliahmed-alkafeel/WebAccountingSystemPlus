@@ -1,9 +1,20 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
-import EntityList, { type Column } from '../components/EntityList.vue'
+import { ref, useTemplateRef } from 'vue'
+import AppHeader from '../components/shared/AppHeader.vue'
 import InsertEntity from '../components/shared/InsertEntity.vue'
+import { createCategoryRules as rules } from '@/validators/categories'
+import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
+import EntityList, { type Column, type Row } from '../components/EntityList.vue'
 import { formatStatus } from '../components/entityListFormat'
+function editCategory(item: Row) {
+  console.log('Edit:', item.id)
+}
+
+function deleteCategory(item: Row) {
+  console.log('Delete:', item.id)
+}
+const list = useTemplateRef('list')
+const category = ref({ name: '', isActive: true, notes: '' })
 
 const query = ref<ListQuery>({})
 const filters: ListFilter[] = [
@@ -22,9 +33,20 @@ const columns: Column[] = [
 
 <template>
   <section>
-    <h1 class="text-h5 mb-4">الأصناف</h1>
-    <InsertEntity type="صنف"></InsertEntity>
+    <AppHeader title="الأصناف">
+      <InsertEntity
+        type="صنف"
+        endpoint="/api/categories"
+        :data="category"
+        @saved="list?.reload()"
+      >
+        <v-text-field v-model="category.name" label="اسم الصنف" :rules="rules.name" />
+        <v-checkbox v-model="category.isActive" label="فعّال" hide-details />
+        <v-textarea v-model="category.notes" label="الملاحظات" rows="2" :rules="rules.notes" />
+      </InsertEntity>
+    </AppHeader>
     <EntityFilters search-label="اسم الصنف" :filters="filters" @apply="query = $event" />
-    <EntityList endpoint="/api/categories/GetPaged" :columns="columns" :query="query" ></EntityList>
+    <EntityList ref="list" endpoint="/api/categories/GetPaged" :columns="columns" :query="query"   @edit="editCategory"
+  @delete="deleteCategory"/>
   </section>
 </template>

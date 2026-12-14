@@ -1,8 +1,21 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, useTemplateRef } from 'vue'
+import AppHeader from '../components/shared/AppHeader.vue'
+import InsertEntity from '../components/shared/InsertEntity.vue'
+import { createCurrencyRules as rules } from '@/validators/currencies'
 import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
 import EntityList, { type Column } from '../components/EntityList.vue'
 import { formatStatus } from '../components/entityListFormat'
+
+const list = useTemplateRef('list')
+const currency = ref({
+  currencyName: '',
+  currencySymbol: '',
+  currencyEqual: 1,
+  isMain: false,
+  isActive: true,
+  notes: '',
+})
 
 const query = ref<ListQuery>({})
 const filters: ListFilter[] = [
@@ -28,8 +41,34 @@ const columns: Column[] = [
 
 <template>
   <section>
-    <h1 class="text-h5 mb-4">العملات</h1>
+    <AppHeader title="العملات">
+      <InsertEntity
+        type="عملة"
+        endpoint="/api/currencies"
+        :data="currency"
+        @saved="list?.reload()"
+      >
+        <v-text-field v-model="currency.currencyName" label="اسم العملة" :rules="rules.currencyName" />
+        <v-text-field v-model="currency.currencySymbol" label="رمز العملة" :rules="rules.currencySymbol" />
+        <v-checkbox
+          v-model="currency.isMain"
+          label="عملة رئيسية"
+          hide-details
+          @update:model-value="main => { if (main) currency.currencyEqual = 1 }"
+        />
+        <v-text-field
+          v-model.number="currency.currencyEqual"
+          label="سعر الصرف"
+          type="number"
+          step="0.000001"
+          :readonly="currency.isMain"
+          :rules="rules.currencyEqual(currency)"
+        />
+        <v-checkbox v-model="currency.isActive" label="فعّالة" hide-details />
+        <v-textarea v-model="currency.notes" label="الملاحظات" rows="2" :rules="rules.notes" />
+      </InsertEntity>
+    </AppHeader>
     <EntityFilters search-label="اسم العملة أو رمزها" :filters="filters" @apply="query = $event" />
-    <EntityList endpoint="/api/currencies/GetPaged" :columns="columns" :query="query" />
+    <EntityList ref="list" endpoint="/api/currencies/GetPaged" :columns="columns" :query="query" />
   </section>
 </template>

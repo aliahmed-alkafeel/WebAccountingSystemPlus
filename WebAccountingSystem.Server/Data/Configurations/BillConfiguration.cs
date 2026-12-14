@@ -16,6 +16,10 @@ namespace WebAccountingSystem.Server.Data.Configurations
             builder.Property(x => x.CreatedAt).IsRequired(false);
 
             builder.Property(x => x.BillNumber).IsRequired();
+
+            builder.HasIndex(x => new { x.BillNumber, x.IsDeleted, x.DeletedAt })
+                .IsUnique()
+                .HasFilter(null);
             builder.Property(x => x.BillType).HasMaxLength(10).IsRequired();
             builder.Property(x => x.CurrencyEqualValue).HasColumnType("decimal(18,6)").IsRequired();
             builder.Property(x => x.Date).IsRequired();

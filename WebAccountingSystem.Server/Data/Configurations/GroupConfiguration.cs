@@ -13,6 +13,10 @@ namespace WebAccountingSystem.Server.Data.Configurations
             builder.ToTable("Groups");
 
             builder.Property(x => x.GroupName).IsRequired();
+
+            builder.HasIndex(x => new { x.GroupName, x.IsDeleted, x.DeletedAt })
+                .IsUnique()
+                .HasFilter(null);
         }
     }
 }

@@ -53,7 +53,7 @@ namespace AccountingSystem.Controllers
             return Ok(result);
         }
 
-        //[Authorize(Roles = UserRole.ManageEmployees)]
+        [Authorize(Roles = UserRole.ManageEmployees)]
         [HttpPost]
         public async Task<IActionResult> Create(
             [FromBody] CreateEmployeeDto model,
@@ -73,7 +73,7 @@ namespace AccountingSystem.Controllers
             return CreatedAtAction(nameof(GetById), new { id = employee.Id }, employee);
         }
 
-        //[Authorize(Roles = UserRole.ManageEmployees)]
+        [Authorize(Roles = UserRole.ManageEmployees)]
         [HttpPut("{id:guid}")]
         public async Task<IActionResult> Update(
             [FromRoute] Guid id,

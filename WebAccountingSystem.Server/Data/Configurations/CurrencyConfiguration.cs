@@ -22,6 +22,14 @@ namespace WebAccountingSystem.Server.Data.Configurations
             builder.Property(x => x.CurrencyEqual).HasColumnType("decimal(18,6)").IsRequired();
             builder.Property(x => x.IsMain).IsRequired();
             builder.Property(x => x.IsActive).IsRequired();
+
+            builder.HasIndex(x => new { x.CurrencyName, x.IsDeleted, x.DeletedAt })
+                .IsUnique()
+                .HasFilter(null);
+
+            builder.HasIndex(x => x.IsMain)
+                .IsUnique()
+                .HasFilter("[IsMain] = 1 AND [IsDeleted] = 0");
         }
     }
 }

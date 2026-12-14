@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 #nullable disable
 
-namespace AccountingSystem.Migrations
+namespace WebAccountingSystem.Server.Migrations
 {
     [DbContext(typeof(AccountantDbContext))]
     partial class AccountantDbContextModelSnapshot : ModelSnapshot
@@ -76,6 +76,9 @@ namespace AccountingSystem.Migrations
 
                     b.HasIndex("ParentGuid");
 
+                    b.HasIndex("AccountCode", "IsDeleted", "DeletedAt")
+                        .IsUnique();
+
                     b.ToTable("AccountTrees", (string)null);
                 });
 
@@ -135,6 +138,9 @@ namespace AccountingSystem.Migrations
                     b.HasIndex("AccountTreeGuid");
 
                     b.HasIndex("CurrencyGuid");
+
+                    b.HasIndex("BillNumber", "IsDeleted", "DeletedAt")
+                        .IsUnique();
 
                     b.ToTable("Bills", (string)null);
                 });
@@ -234,6 +240,9 @@ namespace AccountingSystem.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Name", "IsDeleted", "DeletedAt")
+                        .IsUnique();
+
                     b.ToTable("Categories", (string)null);
                 });
 
@@ -288,6 +297,13 @@ namespace AccountingSystem.Migrations
                         .HasColumnType("nvarchar(500)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("IsMain")
+                        .IsUnique()
+                        .HasFilter("[IsMain] = 1 AND [IsDeleted] = 0");
+
+                    b.HasIndex("CurrencyName", "IsDeleted", "DeletedAt")
+                        .IsUnique();
 
                     b.ToTable("Currency", (string)null);
                 });
@@ -377,7 +393,7 @@ namespace AccountingSystem.Migrations
 
                     b.Property<string>("PhoneNumber")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("bit");
@@ -411,6 +427,15 @@ namespace AccountingSystem.Migrations
                         .HasDatabaseName("UserNameIndex")
                         .HasFilter("[NormalizedUserName] IS NOT NULL");
 
+                    b.HasIndex("Email", "IsDeleted", "DeletedAt")
+                        .IsUnique();
+
+                    b.HasIndex("PhoneNumber", "IsDeleted", "DeletedAt")
+                        .IsUnique();
+
+                    b.HasIndex("UserName", "IsDeleted", "DeletedAt")
+                        .IsUnique();
+
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
@@ -436,7 +461,7 @@ namespace AccountingSystem.Migrations
 
                     b.Property<string>("GroupName")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
@@ -452,6 +477,9 @@ namespace AccountingSystem.Migrations
                         .HasColumnType("nvarchar(500)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("GroupName", "IsDeleted", "DeletedAt")
+                        .IsUnique();
 
                     b.ToTable("Groups", (string)null);
                 });
@@ -497,9 +525,10 @@ namespace AccountingSystem.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("GroupGuid");
-
                     b.HasIndex("RoleGuid");
+
+                    b.HasIndex("GroupGuid", "RoleGuid", "DeletedAt", "IsDeleted")
+                        .IsUnique();
 
                     b.ToTable("GroupRoles", (string)null);
                 });
@@ -515,7 +544,7 @@ namespace AccountingSystem.Migrations
 
                     b.Property<string>("Code")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<DateTime?>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -557,6 +586,9 @@ namespace AccountingSystem.Migrations
 
                     b.HasIndex("CategoryGuid");
 
+                    b.HasIndex("Code", "IsDeleted", "DeletedAt")
+                        .IsUnique();
+
                     b.ToTable("Items", (string)null);
                 });
 
@@ -595,9 +627,12 @@ namespace AccountingSystem.Migrations
 
                     b.Property<string>("RoleName")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("RoleName", "IsDeleted", "DeletedAt")
+                        .IsUnique();
 
                     b.ToTable("AppRoles", (string)null);
                 });
@@ -663,6 +698,9 @@ namespace AccountingSystem.Migrations
                     b.HasIndex("AccountTreeGuid");
 
                     b.HasIndex("CurrencyGuid");
+
+                    b.HasIndex("VoucherNumber", "IsDeleted", "DeletedAt")
+                        .IsUnique();
 
                     b.ToTable("Vouchers", (string)null);
                 });

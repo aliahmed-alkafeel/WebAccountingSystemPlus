@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import axios from 'axios'
+import api from '@/services/api'
+import { isAxiosError } from 'axios'
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useDisplay } from 'vuetify'
@@ -32,6 +33,10 @@ type TableOptions = {
   itemsPerPage: number
   sortBy: readonly Sort[]
 }
+const emit = defineEmits<{
+  edit: [item: Row]
+  delete: [item: Row]
+}>()
 
 const props = defineProps<{
   endpoint: string
@@ -41,17 +46,29 @@ const props = defineProps<{
 }>()
 
 const route = useRoute()
-const { mobile } = useDisplay()
+const { mobile, mdAndDown, lgAndDown } = useDisplay()
+const actionsWidth = computed(() => {
+  if (mobile.value) return 90
+  if (mdAndDown.value) return 100
+  if (lgAndDown.value) return 110
+  return 130
+})
 
-const headers = computed(() =>
-  props.columns.map((column, index) => ({
+const headers = computed(() => [
+  ...props.columns.map(column => ({
     ...column,
-    width:
-      index < props.columns.length - 1 && column.width !== undefined
-        ? `${column.width}%`
-        : undefined,
+    width: column.width !== undefined
+      ? `calc(${column.width}% - ${actionsWidth.value * column.width / 100}px)`
+      : undefined,
   })),
-)
+  {
+    key: 'actions',
+    title: 'الإجراءات',
+    sortable: false,
+    width: `${actionsWidth.value}px`,
+    align: 'center' as const,
+  },
+])
 
 const hasColumnWidths = computed(() =>
   headers.value.some(header => header.width !== undefined),
@@ -97,13 +114,10 @@ async function loadItems(options: TableOptions) {
         ? `${sort.key}_${sort.order}`
         : undefined
 
-    const token = localStorage.getItem('token')
-
-    const { data } = await axios.get<PagedResponse>(props.endpoint, {
+    const { data } = await api.get<PagedResponse>(props.endpoint, {
       signal: controller.signal,
       headers: {
         Accept: 'application/json',
-        Authorization: `Bearer ${token}`
       },
       params: {
         ...props.query,
@@ -132,7 +146,7 @@ async function loadItems(options: TableOptions) {
     if (controller.signal.aborted) return
 
     needsLogin.value =
-      axios.isAxiosError(cause) && cause.response?.status === 401
+      isAxiosError(cause) && cause.response?.status === 401
 
     error.value = needsLogin.value
       ? 'سجّل الدخول لعرض هذه البيانات.'
@@ -141,6 +155,8 @@ async function loadItems(options: TableOptions) {
     if (!controller.signal.aborted) loading.value = false
   }
 }
+
+defineExpose({ reload: () => loadItems(lastOptions) })
 
 onUnmounted(() => request?.abort())
 </script>
@@ -164,7 +180,7 @@ onUnmounted(() => request?.abort())
       <v-data-table-server
         class="data-table"
         :class="{ 'data-table--percent-widths': hasColumnWidths && !mobile }"
-        :style="{ '--entity-column-count': columns.length }"
+        :style="{ '--entity-column-count': headers.length }"
         fixed-header
         v-model:page="page"
         v-model:items-per-page="itemsPerPage"
@@ -183,6 +199,27 @@ onUnmounted(() => request?.abort())
         <template v-for="name in Object.keys($slots)" v-slot:[name]="slotProps">
           <slot :name="name" v-bind="slotProps" />
         </template>
+<template #item.actions="{ item }">
+  <div class="d-flex justify-center ga-2">
+    <v-btn
+      icon="mdi-pencil-outline"
+      color="primary"
+      variant="text"
+      size="small"
+      title="تعديل"
+      @click.stop="emit('edit', item)"
+    />
+
+    <v-btn
+      icon="mdi-delete-outline"
+      color="error"
+      variant="text"
+      size="small"
+      title="حذف"
+      @click.stop="emit('delete', item)"
+    />
+  </div>
+</template>
       </v-data-table-server>
     </v-card>
   </div>

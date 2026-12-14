@@ -44,18 +44,18 @@ namespace AccountingSystem.Data
                     await context.SaveChangesAsync();
                 }
 
-                var adminGroup = await context.Groups.FirstOrDefaultAsync(g => g.GroupName == "المدير");
+                var adminGroup = await context.Groups.FirstOrDefaultAsync(g => g.GroupName == InitUserGroup.Administrator);
                 if (adminGroup is null)
                 {
                     adminGroup = new Group
                     {
-                        GroupName = "المدير"
+                        GroupName = InitUserGroup.Administrator
                     };
                     await context.Groups.AddAsync(adminGroup);
                     await context.SaveChangesAsync();
                 }
 
-                var allRoles = await context.Roles.ToListAsync();
+                var allRoles = await context.AppRoles.ToListAsync();
                 var existingRoleIds = await context.GroupRoles.Where(gr => gr.GroupGuid == adminGroup.Id)
                     .Select(gr => gr.RoleGuid).ToListAsync();
                 var groupRolesToAdd = allRoles
@@ -88,7 +88,24 @@ namespace AccountingSystem.Data
                         CreatedById = adminId,
                         CreatedAt = now
                     };
-                    await userManager.CreateAsync(admin, "admin");
+                    var password = Environment.GetEnvironmentVariable("ACCOUNTING_ADMIN_PASSWORD");
+
+                    if (string.IsNullOrWhiteSpace(password))
+                    {
+                        throw new InvalidOperationException(
+                            "Admin password environment variable is missing.");
+                    }
+
+                    var result = await userManager.CreateAsync(admin, password);
+
+                    if (!result.Succeeded)
+                    {
+                        var errors = string.Join(". ",
+                            result.Errors.Select(x => x.Description));
+
+                        throw new InvalidOperationException(
+                            $"Failed to create admin account: {errors}");
+                    }
                 }
                 else
                 {

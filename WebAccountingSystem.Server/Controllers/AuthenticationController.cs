@@ -3,11 +3,14 @@ using AccountingSystem.Interfaces;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using WebAccountingSystem.Server.Extensions;
+using WebAccountingSystem.Server.Filters;
 using WebAccountingSystem.Server.Validators;
 
 namespace AccountingSystem.Controllers
 {
     [ApiController]
+    [ServiceFilter(typeof(ValidateOriginFilter))]
     [Route("api/[controller]")]
     public class AuthenticationController : ControllerBase
     {
@@ -29,17 +32,26 @@ namespace AccountingSystem.Controllers
                 return this.InvalidRequest(result);
             }
             if (!await _authService.ValidateUser(model)) return Unauthorized();
+
+            var token = await _authService.CreateToken(populateExp: true);
+            Response.SetRefreshTokenCookie(token);
+            Response.Headers["Cache-Control"] = "no-store";
             return Ok(new
             {
-                Token = await _authService.CreateToken(populateExp: true)
+                token.AccessToken
             });
         }
 
-        [Authorize]
         [HttpPost("logout")]
-        public async Task<IActionResult> Logout()
+        public async Task<IActionResult> Logout(CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            var refreshToken = Request.GetRefreshTokenCookie();
+            if(!string.IsNullOrEmpty(refreshToken))
+            {
+                await _authService.LogoutAsync(refreshToken, cancellationToken);
+            }
+            Response.DeleteRefreshTokenCookie();
+            return NoContent();
         }
     }
 }

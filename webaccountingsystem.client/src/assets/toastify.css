@@ -1,0 +1,25 @@
+:root {
+  --toastify-font-family: 'Cairo', sans-serif;
+  --toastify-toast-width: 350px;
+  --toastify-color-success: #16a34a;
+  --toastify-color-error: #dc2626;
+  --toastify-color-warning: #d97706;
+  --toastify-color-info: #2563eb;
+}
+
+.Toastify__toast {
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 60px;
+  padding: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.10);
+}
+
+.Toastify__toast-body {
+  line-height: 1.8;
+}
+
+.Toastify__progress-bar {
+  height: 3px;
+}

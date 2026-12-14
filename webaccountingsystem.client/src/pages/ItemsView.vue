@@ -1,7 +1,15 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, useTemplateRef } from 'vue'
+import AppHeader from '../components/shared/AppHeader.vue'
+import InsertEntity from '../components/shared/InsertEntity.vue'
+import { useEntityOptions } from '@/composables/useEntityOptions'
+import { createItemRules as rules } from '@/validators/items'
 import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
 import EntityList, { type Row } from '../components/EntityList.vue'
+
+const list = useTemplateRef('list')
+const categories = useEntityOptions('/api/categories')
+const item = ref({ name: '', categoryGuid: null as string | null, price: '', isActive: true, notes: '' })
 
 const query = ref<ListQuery>({})
 const filters: ListFilter[] = [
@@ -31,9 +39,30 @@ function itemRowProps({ item }: { item: Row }) {
 
 <template>
   <section>
-    <h1 class="text-h5 mb-4">المواد</h1>
+    <AppHeader title="المواد">
+      <InsertEntity
+        type="منتج"
+        endpoint="/api/items"
+        :data="item"
+        @open="categories.load"
+        @saved="list?.reload()"
+      >
+        <v-text-field v-model="item.name" label="اسم المنتج" :rules="rules.name" />
+        <v-autocomplete
+          v-model="item.categoryGuid"
+          v-bind="categories.options"
+          item-title="name"
+          label="الصنف"
+          :rules="rules.categoryGuid"
+        />
+        <v-text-field v-model.number="item.price" label="السعر" type="number" step="0.01" :rules="rules.price" />
+        <v-checkbox v-model="item.isActive" label="فعّال" hide-details />
+        <v-textarea v-model="item.notes" label="الملاحظات" rows="2" :rules="rules.notes" />
+      </InsertEntity>
+    </AppHeader>
     <EntityFilters search-label="اسم المادة" :filters="filters" @apply="query = $event" />
 <EntityList
+  ref="list"
   class="items-table"
   endpoint="/api/items/GetPaged"
   :columns="columns"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+
 defineProps<{ label: string }>()
 const search = defineModel<string | null>({ required: true })
 </script>

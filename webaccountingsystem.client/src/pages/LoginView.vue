@@ -2,12 +2,11 @@
 import axios from 'axios'
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-
+import { login as signIn } from '@/services/authService'
 const route = useRoute()
 const router = useRouter()
 const username = ref('')
 const password = ref('')
-const rememberMe = ref(false)
 const submitting = ref(false)
 const error = ref('')
 
@@ -16,13 +15,10 @@ async function login() {
   error.value = ''
   submitting.value = true
   try {
-    const login = await axios.post('/api/authentication/login', {
-    username: username.value.trim(),
-    password: password.value,
-    rememberMe: rememberMe.value
+    await signIn({
+      userName: username.value.trim(),
+      password: password.value,
     })
-
-    localStorage.setItem('token', login.data.token.accessToken)
     const returnTo = route.query.returnTo
     const name =
       typeof returnTo === 'string' && returnTo !== 'login' && router.hasRoute(returnTo)
@@ -88,14 +84,6 @@ async function login() {
             required
           />
         </div>
-
-        <v-checkbox
-          v-model="rememberMe"
-          label="تذكّرني"
-          color="primary"
-          density="compact"
-          hide-details
-        />
 
         <v-btn
           class="login-submit"

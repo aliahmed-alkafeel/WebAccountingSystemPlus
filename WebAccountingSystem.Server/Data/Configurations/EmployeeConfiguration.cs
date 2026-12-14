@@ -17,6 +17,18 @@ namespace WebAccountingSystem.Server.Data.Configurations
             builder.Property(x => x.PhoneNumber).IsRequired();
             builder.Property(x => x.PasswordHash).IsRequired();
 
+            builder.HasIndex(x => new { x.Email, x.IsDeleted, x.DeletedAt })
+                .IsUnique()
+                .HasFilter(null);
+
+            builder.HasIndex(x => new { x.UserName, x.IsDeleted, x.DeletedAt })
+                .IsUnique()
+                .HasFilter(null);
+
+            builder.HasIndex(x => new { x.PhoneNumber, x.IsDeleted, x.DeletedAt })
+                .IsUnique()
+                .HasFilter(null);
+
             builder.Property(x => x.EmailConfirmed).IsRequired();
             builder.Property(x => x.PhoneNumberConfirmed).IsRequired();
             builder.Property(x => x.TwoFactorEnabled).IsRequired();

@@ -1,12 +1,27 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useDisplay } from 'vuetify'
+import { logout } from '../../services/authService'
+import { useRouter } from 'vue-router'
+import { toast } from 'vue3-toastify'
 
+const router = useRouter()
 const { mobile } = useDisplay({ mobileBreakpoint: 'md' })
 const drawer = ref(!mobile.value)
 const rail = ref(false)
 const collapsed = computed(() => !mobile.value && rail.value)
+async function handleLogout(){
+  try{
 
+    await logout()
+    await router.replace({ name: 'login' })
+        toast.success('تم تسجيل الخروج بنجاح.')
+
+  }
+  catch {
+    toast.error('تعذّر تسجيل الخروج. يرجى المحاولة مرة أخرى.')
+}
+}
 const items = [
   { title: 'الأصناف', icon: 'mdi-shape-outline', to: { name: 'categories' } },
   { title: 'المواد', icon: 'mdi-package-variant-closed', to: { name: 'items' } },
@@ -16,7 +31,7 @@ const items = [
   { title: 'السندات', icon: 'mdi-file-document-outline', to: { name: 'vouchers' } },
   { title: 'الموظفون', icon: 'mdi-account-tie-outline', to: { name: 'employees' } },
   { title: 'المجموعات', icon: 'mdi-account-group-outline', to: { name: 'groups' } },
-  { title: 'تسجيل الدخول', icon: 'mdi-login', to: { name: 'login' } },
+  { title: 'تسجيل الخروج', icon: 'mdi-logout', onClick: handleLogout},
 ]
 
 function closeOnMobile() {
@@ -91,7 +106,7 @@ function closeOnMobile() {
         :title="collapsed ? undefined : item.title"
         :aria-label="item.title"
         :to="item.to"
-        @click="closeOnMobile"
+        @click="closeOnMobile; item.onClick?.()"
       />
     </v-list>
   </v-navigation-drawer>

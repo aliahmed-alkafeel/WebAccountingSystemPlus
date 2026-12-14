@@ -8,7 +8,7 @@ namespace AccountingSystem.Interfaces
     {
         Task<bool> ValidateUser(LoginDto loginViewModel);
         Task<TokenDto> CreateToken(bool populateExp);
-        Task<TokenDto> RefreshToken(RequestTokenDto tokenDto);
-        Task LogoutAsync();
+        Task<TokenDto> RefreshToken(string refreshToken, CancellationToken cancellationToken);
+        Task LogoutAsync(string refreshToken, CancellationToken cancellationToken);
     }
 }

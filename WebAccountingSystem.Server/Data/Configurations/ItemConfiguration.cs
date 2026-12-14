@@ -19,6 +19,10 @@ namespace WebAccountingSystem.Server.Data.Configurations
 
             builder.Property(x => x.Code).IsRequired();
 
+            builder.HasIndex(x => new { x.Code, x.IsDeleted, x.DeletedAt })
+                .IsUnique()
+                .HasFilter(null);
+
             builder.Property(x => x.Price).HasColumnType("decimal(18,2)").IsRequired();
             builder.Property(x => x.IsActive).IsRequired();
 
