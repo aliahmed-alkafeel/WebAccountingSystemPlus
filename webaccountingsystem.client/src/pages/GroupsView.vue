@@ -1,13 +1,28 @@
 <script setup lang="ts">
-import { ref, useTemplateRef } from 'vue'
+import { reactive, ref, useTemplateRef } from 'vue'
 import AppHeader from '../components/shared/AppHeader.vue'
-import InsertEntity from '../components/shared/InsertEntity.vue'
+import EntityForm from '../components/shared/EntityForm.vue'
+import DeleteEntity from '../components/shared/DeleteEntity.vue'
+import { useEntityForm } from '@/composables/useEntityForm'
 import { createGroupRules as rules } from '@/validators/groups'
 import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
-import EntityList from '../components/EntityList.vue'
+import EntityList, { type Row } from '../components/EntityList.vue'
 
 const list = useTemplateRef('list')
-const group = ref({ groupName: '', groupRoles: [], notes: '' })
+type GroupLink = { id: string; role: { id: string } }
+const form = reactive(useEntityForm('/api/groups', () => ({
+  groupName: '',
+  groupRoles: [] as { id: string; roleGuid: string }[],
+  notes: '',
+})))
+
+function editGroup(row: Row) {
+  const groupRoles = (row.groupRoles as GroupLink[]).map(link => ({
+    id: link.id,
+    roleGuid: link.role.id,
+  }))
+  form.edit({ ...row, groupRoles })
+}
 
 const query = ref<ListQuery>({})
 const filters: ListFilter[] = [
@@ -23,18 +38,30 @@ const columns = [
 
 <template>
   <section>
-    <AppHeader title="المجموعات">
-      <InsertEntity
-        type="مجموعة"
-        endpoint="/api/groups"
-        :data="group"
-        @saved="list?.reload()"
-      >
-        <v-text-field v-model="group.groupName" label="اسم المجموعة" :rules="rules.groupName" />
-        <v-textarea v-model="group.notes" label="الملاحظات" rows="2" :rules="rules.notes" />
-      </InsertEntity>
-    </AppHeader>
+    <AppHeader title="المجموعات" type="مجموعة" @add="form.insert()" />
+    <EntityForm
+      v-model="form.formOpen"
+      :mode="form.mode"
+      type="مجموعة"
+      :endpoint="form.endpoint"
+      :data="form.data"
+      @saved="list?.reload()"
+    >
+      <v-text-field v-model="form.data.groupName" label="اسم المجموعة" :rules="rules.groupName" />
+      <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="rules.notes" />
+    </EntityForm>
+    <DeleteEntity
+      v-model="form.deleteOpen"
+      type="مجموعة"
+      :endpoint="form.endpoint"
+      :name="form.recordName"
+      @deleted="list?.reload()"
+    />
     <EntityFilters search-label="اسم المجموعة" :filters="filters" @apply="query = $event" />
-    <EntityList ref="list" endpoint="/api/groups/GetPaged" :columns="columns" :query="query" />
+    <EntityList
+      ref="list" endpoint="/api/groups/GetPaged" :columns="columns" :query="query"
+      @edit="editGroup"
+      @delete="row => form.confirmDelete(row.id, row.groupName)"
+    />
   </section>
 </template>

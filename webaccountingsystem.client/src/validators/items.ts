@@ -1,11 +1,15 @@
 import { pagedFilterRules, payloadRules, type Rules } from './shared'
 
-const itemFields = {
+export const itemRules = {
   ...payloadRules,
   categoryGuid: [['$requiredGuid', 'معرّف التصنيف مطلوب.']],
   name: [
     ['$required', 'اسم المادة مطلوب.'],
     ['$maxLength', 200, 'لا يمكن أن يتجاوز اسم المادة 200 حرفاً.'],
+  ],
+  barcode: [
+    ['$required', 'الباركود مطلوب.'],
+    ['$maxLength', 200, 'لا يمكن أن يتجاوز الباركود 200 حرف.'],
   ],
   price: [
     ['$required', 'سعر المادة مطلوب.'],
@@ -14,16 +18,8 @@ const itemFields = {
   ],
 } satisfies Rules
 
-export const itemRules = {
-  ...itemFields,
-  code: [['$required', 'رمز المادة مطلوب.']],
-} satisfies Rules
-
-export const createItemRules = itemFields
-
-export const updateItemRules = {
-  ...createItemRules,
-} satisfies Rules
+export const createItemRules = itemRules
+export const updateItemRules = itemRules
 
 export const itemFilterRules = {
   ...pagedFilterRules,

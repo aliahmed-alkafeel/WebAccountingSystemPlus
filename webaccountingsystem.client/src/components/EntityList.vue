@@ -33,6 +33,9 @@ type TableOptions = {
   itemsPerPage: number
   sortBy: readonly Sort[]
 }
+
+export type ListParams = Record<string, string | number | boolean | undefined>
+
 const emit = defineEmits<{
   edit: [item: Row]
   delete: [item: Row]
@@ -42,6 +45,11 @@ const props = defineProps<{
   endpoint: string
   columns: Column[]
   query?: Record<string, string | number | boolean>
+  disablePagination?: boolean
+  tree?: {
+    rows: Row[]
+    load: (endpoint: string, params: ListParams, signal: AbortSignal) => Promise<void>
+  }
   rowProps?: (context: { item: Row }) => { class?: string }
 }>()
 
@@ -77,7 +85,7 @@ const hasColumnWidths = computed(() =>
 const serverItems = shallowRef<Row[]>([])
 const totalItems = ref(0)
 const page = ref(1)
-const itemsPerPage = ref(10)
+const itemsPerPage = ref(props.disablePagination ? -1 : 10)
 const loading = ref(true)
 const error = ref('')
 const needsLogin = ref(false)
@@ -114,17 +122,23 @@ async function loadItems(options: TableOptions) {
         ? `${sort.key}_${sort.order}`
         : undefined
 
+    const params = {
+      ...props.query,
+      page: options.page,
+      pageSize: options.itemsPerPage,
+      sort: sortValue,
+    }
+    if (props.tree) {
+      await props.tree.load(props.endpoint, params, controller.signal)
+      return
+    }
+
     const { data } = await api.get<PagedResponse>(props.endpoint, {
       signal: controller.signal,
       headers: {
         Accept: 'application/json',
       },
-      params: {
-        ...props.query,
-        page: options.page,
-        pageSize: options.itemsPerPage,
-        sort: sortValue,
-      },
+      params,
     })
 
     if (controller.signal.aborted) return
@@ -184,18 +198,18 @@ onUnmounted(() => request?.abort())
         fixed-header
         v-model:page="page"
         v-model:items-per-page="itemsPerPage"
+        :hide-default-footer="props.disablePagination"
         :items-per-page-options="[10, 25, 50]"
         :headers="headers"
-        :items="serverItems"
-        :items-length="totalItems"
+        :items="props.tree?.rows ?? serverItems"
+        :items-length="props.tree?.rows.length ?? totalItems"
         :loading="loading"
         :row-props="props.rowProps"
         item-value="id"
         page-text="{0} إلى {1} من أصل {2}"
         loading-text="جارٍ تحميل البيانات..."
         no-data-text="لا توجد سجلات."
-        @update:options="loadItems"
-        height="576px">
+        @update:options="loadItems">
         <template v-for="name in Object.keys($slots)" v-slot:[name]="slotProps">
           <slot :name="name" v-bind="slotProps" />
         </template>
@@ -207,8 +221,7 @@ onUnmounted(() => request?.abort())
       variant="text"
       size="small"
       title="تعديل"
-      @click.stop="emit('edit', item)"
-    />
+      @click.stop="emit('edit', item)" />
 
     <v-btn
       icon="mdi-delete-outline"
@@ -233,9 +246,11 @@ onUnmounted(() => request?.abort())
   box-shadow: 0 8px 24px rgba(var(--v-theme-shadow), 0.06);
 }
 
-.data-table :deep(.v-table__wrapper) {
-  max-height: min(64vh, 42rem);
-}
+  .data-table :deep(.v-table__wrapper) {
+    min-height: calc( var(--v-table-header-height) + var(--v-table-row-height) * 10 );
+    max-height: 800px;
+    overflow-y: auto;
+  }
 
 .data-table :deep(.v-table__wrapper > table) {
   min-width: calc(var(--entity-column-count) * 6.5rem);
@@ -261,4 +276,16 @@ onUnmounted(() => request?.abort())
   padding-block: 0.5rem;
   border-block-start: 1px solid rgb(var(--v-theme-outline));
 }
+  .data-table :deep(tbody tr > td) {
+    padding-block: 8px;
+  }
+
+  .data-table :deep(tbody tr:hover > td) {
+    background-color: rgb(var(--v-theme-surface-tint));
+  }
+
+  .data-table :deep(tbody tr.inactive-row > td) {
+    background-color: rgb(var(--v-theme-surface-muted));
+    color: rgb(var(--v-theme-secondary));
+  }
 </style>

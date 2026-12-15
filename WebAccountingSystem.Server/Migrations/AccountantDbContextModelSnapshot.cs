@@ -539,12 +539,13 @@ namespace WebAccountingSystem.Server.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Barcode")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<Guid>("CategoryGuid")
                         .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
 
                     b.Property<DateTime?>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -586,7 +587,7 @@ namespace WebAccountingSystem.Server.Migrations
 
                     b.HasIndex("CategoryGuid");
 
-                    b.HasIndex("Code", "IsDeleted", "DeletedAt")
+                    b.HasIndex("Barcode", "IsDeleted", "DeletedAt")
                         .IsUnique();
 
                     b.ToTable("Items", (string)null);

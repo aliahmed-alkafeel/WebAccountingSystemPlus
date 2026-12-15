@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using NLog;
 using RestaurantManagement.Areas.Dashboard.Services;
@@ -96,7 +97,10 @@ namespace AccountingSystem.Extensions
                 o.Password.RequireNonAlphanumeric = false;
                 o.Password.RequiredLength = 6;
                 o.User.RequireUniqueEmail = true;
-             
+                o.ClaimsIdentity.UserIdClaimType = "sub";
+                o.ClaimsIdentity.UserNameClaimType = "name";
+                o.ClaimsIdentity.RoleClaimType = "role";
+
             })
             .AddEntityFrameworkStores<AccountantDbContext>()
             .AddErrorDescriber<ArabicIdentityErrorDescriber>()
@@ -120,9 +124,11 @@ namespace AccountingSystem.Extensions
                     ValidateIssuerSigningKey = true,
                     ValidIssuer = jwtSettings["validIssuer"],
                     ValidAudience = jwtSettings["validAudience"],
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey))
-
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
+                    NameClaimType = "name",
+                    RoleClaimType = "role",
                 };
+                opt.MapInboundClaims = false;
             });
         }
         private static void ConfigureCors(this IServiceCollection services) =>

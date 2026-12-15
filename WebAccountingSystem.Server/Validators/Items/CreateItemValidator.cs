@@ -16,6 +16,10 @@ namespace WebAccountingSystem.Server.Validators.Items
                 .NotEmpty().WithMessage("اسم المادة مطلوب.")
                 .MaximumLength(200).WithMessage("لا يمكن أن يتجاوز اسم المادة 200 حرفاً.");
 
+            RuleFor(x => x.Barcode).Cascade(CascadeMode.Stop)
+                .NotEmpty().WithMessage("الباركود مطلوب.")
+                .MaximumLength(200).WithMessage("لا يمكن أن يتجاوز الباركود 200 حرف.");
+
             RuleFor(x => x.Price).Cascade(CascadeMode.Stop)
                 .NotNull().WithMessage("سعر المادة مطلوب.")
                 .GreaterThanOrEqualTo(0m).WithMessage("لا يمكن أن يكون سعر المادة سالباً.")

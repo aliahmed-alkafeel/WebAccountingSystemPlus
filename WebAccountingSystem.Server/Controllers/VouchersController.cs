@@ -49,7 +49,8 @@ namespace AccountingSystem.Controllers
             [FromRoute] Guid id,
             CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            var result = await _voucherService.GetVoucherByIdAsync(id, cancellationToken);
+            return Ok(result);
         }
 
         [Authorize(Roles = UserRole.ManageVoucher)]

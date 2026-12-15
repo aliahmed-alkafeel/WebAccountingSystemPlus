@@ -6,12 +6,14 @@ namespace WebAccountingSystem.Server.Extensions
     {
         private const string CookieName = "refreshToken";
 
-        private static CookieOptions GetCookieOptions()
+        private static CookieOptions GetCookieOptions(
+            DateTimeOffset? expiryTime = null)
         {
             return new CookieOptions
             {
                 HttpOnly = true,
                 Secure = true,
+                Expires = expiryTime,
                 SameSite = SameSiteMode.Strict,
                 Path = "/api"
             };
@@ -23,7 +25,7 @@ namespace WebAccountingSystem.Server.Extensions
             response.Cookies.Append(
                 CookieName,
                 token.RefreshToken,
-                GetCookieOptions());
+                GetCookieOptions(token.RefreshTokenExpiryTime));
         }
 
         public static string? GetRefreshTokenCookie(

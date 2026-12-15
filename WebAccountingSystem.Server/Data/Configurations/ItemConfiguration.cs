@@ -17,9 +17,9 @@ namespace WebAccountingSystem.Server.Data.Configurations
 
             builder.Property(x => x.Name).HasMaxLength(200).IsRequired();
 
-            builder.Property(x => x.Code).IsRequired();
+            builder.Property(x => x.Barcode).HasMaxLength(200).IsRequired();
 
-            builder.HasIndex(x => new { x.Code, x.IsDeleted, x.DeletedAt })
+            builder.HasIndex(x => new { x.Barcode, x.IsDeleted, x.DeletedAt })
                 .IsUnique()
                 .HasFilter(null);
 

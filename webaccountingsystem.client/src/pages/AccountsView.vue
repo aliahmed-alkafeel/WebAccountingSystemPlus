@@ -1,21 +1,97 @@
 <script setup lang="ts">
-import { ref, useTemplateRef } from 'vue'
+import { reactive, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import api from '@/services/api'
 import AppHeader from '../components/shared/AppHeader.vue'
-import InsertEntity from '../components/shared/InsertEntity.vue'
-import { useEntityOptions } from '@/composables/useEntityOptions'
+import EntityForm from '../components/shared/EntityForm.vue'
+import DeleteEntity from '../components/shared/DeleteEntity.vue'
+import { useEntityForm } from '@/composables/useEntityForm'
+import { useAccountTree } from '@/composables/useAccountTree'
 import { createAccountsTreeRules as rules } from '@/validators/accountsTree'
 import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
-import EntityList, { type Column } from '../components/EntityList.vue'
+import EntityList, { type Column, type Row } from '../components/EntityList.vue'
 import { formatStatus } from '../components/entityListFormat'
 
 const list = useTemplateRef('list')
-const parents = useEntityOptions('/api/accounts')
-const account = ref({
+const { tree, toggle, pending, failed, retry, refresh } = useAccountTree()
+const form = reactive(useEntityForm('/api/accounts', () => ({
   accountCode: '',
   accountName: '',
   parentGuid: null as string | null,
   isActive: true,
   notes: '',
+})))
+
+let previousParent: string | null
+
+function editAccount(row: Row) {
+  form.edit(row)
+  previousParent = form.data.parentGuid
+}
+
+function confirmDelete(row: Row) {
+  previousParent = row.parentGuid ? String(row.parentGuid) : null
+  form.confirmDelete(row.id, row.accountName)
+}
+
+function saved() {
+  const reload = form.mode === 'edit'
+    ? refresh(previousParent, form.data, form.id)
+    : refresh(undefined, form.data)
+  previousParent = form.data.parentGuid
+  if (reload) void list.value?.reload()
+}
+
+function deleted() {
+  if (refresh(previousParent, undefined, form.id)) void list.value?.reload()
+}
+
+type Parent = { id: string; accountCode: string; accountName: string }
+const parentTitle = (item: Parent) => `${item.accountCode} - ${item.accountName}`
+const parents = shallowRef<Parent[]>([])
+const parentSearch = ref('')
+const findingParent = ref(false)
+const parentError = ref('')
+
+// نعرض الحسابات الظاهرة ونبحث في الخادم عن أي أب لم يُحمّل فرعه بعد.
+watch([() => form.formOpen, parentSearch], ([open, text], _, onCleanup) => {
+  findingParent.value = false
+  parentError.value = ''
+  if (!open) {
+    parentSearch.value = ''
+    parents.value = []
+    return
+  }
+  const selected = parents.value.find(item => item.id === form.data.parentGuid)
+  function showOptions(items: Parent[]) {
+    const options = items.filter(item => form.mode !== 'edit' || item.id !== form.id)
+    if (selected && !options.some(item => item.id === selected.id)) options.unshift(selected)
+    parents.value = options
+  }
+  const search = text?.trim()
+  if (!search || (selected && search === parentTitle(selected))) {
+    showOptions(tree.rows)
+    return
+  }
+
+  const controller = new AbortController()
+  findingParent.value = true
+  const timer = setTimeout(async () => {
+    try {
+      const { data } = await api.get<{ items: { items: Parent[] } }>('/api/accounts/GetPaged', {
+        params: { page: 1, pageSize: -1, search },
+        signal: controller.signal,
+      })
+      if (!controller.signal.aborted) showOptions(data.items.items)
+    } catch {
+      if (!controller.signal.aborted) parentError.value = 'تعذّر البحث عن الحساب الأب.'
+    } finally {
+      if (!controller.signal.aborted) findingParent.value = false
+    }
+  }, 250)
+  onCleanup(() => {
+    clearTimeout(timer)
+    controller.abort()
+  })
 })
 
 const query = ref<ListQuery>({})
@@ -42,29 +118,93 @@ const columns: Column[] = [
 
 <template>
   <section>
-    <AppHeader title="شجرة الحسابات">
-      <InsertEntity
-        type="حساب"
-        endpoint="/api/accounts"
-        :data="account"
-        @open="parents.load"
-        @saved="list?.reload()"
-      >
-        <v-text-field v-model="account.accountCode" label="رمز الحساب" :rules="rules.accountCode" />
-        <v-text-field v-model="account.accountName" label="اسم الحساب" :rules="rules.accountName" />
-        <v-autocomplete
-          v-model="account.parentGuid"
-          v-bind="parents.options"
-          item-title="accountName"
-          label="الحساب الأب"
-          clearable
-          :rules="rules.parentGuid"
-        />
-        <v-checkbox v-model="account.isActive" label="فعّال" hide-details />
-        <v-textarea v-model="account.notes" label="الملاحظات" rows="2" :rules="rules.notes" />
-      </InsertEntity>
-    </AppHeader>
+    <AppHeader title="شجرة الحسابات" type="حساب" @add="form.insert()" />
+    <EntityForm
+      v-model="form.formOpen"
+      :mode="form.mode"
+      type="حساب"
+      :endpoint="form.endpoint"
+      :data="form.data"
+      @saved="saved"
+    >
+      <v-text-field class="half" v-model="form.data.accountCode" label="رمز الحساب" :rules="rules.accountCode" />
+      <v-text-field class="half" v-model="form.data.accountName" label="اسم الحساب" :rules="rules.accountName" />
+      <v-autocomplete
+        class="half"
+        v-model="form.data.parentGuid"
+        v-model:search="parentSearch"
+        :items="parents"
+        item-value="id"
+        :item-title="parentTitle"
+        :loading="findingParent"
+        :error-messages="parentError"
+        no-filter
+        hide-selected
+        label="الحساب الأب"
+        clearable
+        :rules="rules.parentGuid"
+      />
+      <v-checkbox class="half" v-model="form.data.isActive" label="فعّال" hide-details />
+      <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="rules.notes" />
+    </EntityForm>
+    <DeleteEntity
+      v-model="form.deleteOpen"
+      type="حساب"
+      :endpoint="form.endpoint"
+      :name="form.recordName"
+      @deleted="deleted"
+    />
     <EntityFilters search-label="رمز الحساب أو اسمه" :filters="filters" @apply="query = $event" />
-    <EntityList ref="list" endpoint="/api/accounts/GetPaged" :columns="columns" :query="query" />
+    <EntityList
+      ref="list"
+      endpoint="/api/accounts/GetPaged"
+      :columns="columns"
+      :query="query"
+      disable-pagination
+      :tree="tree"
+      @edit="editAccount"
+      @delete="confirmDelete"
+    >
+      <template #[`item.accountCode`]="{ item }">
+        <div class="account-code" :style="{ '--indent': `${item.depth}rem` }">
+          <v-btn
+            v-if="item.expandable"
+            :icon="failed.has(item.id) ? 'mdi-refresh' : item.open ? 'mdi-chevron-down' : 'mdi-chevron-left'"
+            :loading="pending.has(item.id)"
+            :color="failed.has(item.id) ? 'error' : 'primary'"
+            :aria-expanded="item.open"
+            :title="failed.has(item.id) ? 'تعذّر تحميل الحسابات الفرعية. إعادة المحاولة' : item.open ? 'طي الحساب' : 'توسيع الحساب'"
+            variant="text"
+            size="28"
+            @click.stop="failed.has(item.id) ? retry(item.id) : toggle(item.id)"
+          />
+          <span v-else class="arrow-space" />
+          <span class="code-value">{{ item.accountCode }}</span>
+        </div>
+      </template>
+    </EntityList>
   </section>
 </template>
+
+<style scoped>
+.account-code {
+  display: flex;
+  align-items: center;
+}
+
+.account-code::before {
+  content: '';
+  flex: 0 1 var(--indent);
+}
+
+.arrow-space {
+  flex: 0 0 28px;
+}
+
+.code-value {
+  flex: none;
+  margin-inline-start: 4px;
+  max-width: calc(100% - 32px);
+  overflow-wrap: anywhere;
+}
+</style>

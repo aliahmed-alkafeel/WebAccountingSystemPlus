@@ -13,7 +13,7 @@ namespace AccountingSystem.Entities
     {
         public Guid CategoryGuid { get; set; }
         public string Name { get; set; } = null!;
-        public string Code { get; set; } = null!;
+        public string Barcode { get; set; } = null!;
         public decimal Price { get; set; }
         public bool IsActive { get; set; }
         [ForeignKey(nameof(CategoryGuid))]

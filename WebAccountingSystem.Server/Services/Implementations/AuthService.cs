@@ -97,7 +97,8 @@ namespace AccountingSystem.Services.Implementations
             return new TokenDto
             {
                 AccessToken = accessToken,
-                RefreshToken = refreshToken
+                RefreshToken = refreshToken,
+                RefreshTokenExpiryTime = _employee.RefreshTokenExpiryTime
             };
         }
         private SigningCredentials GetSigningCredentials()
@@ -108,28 +109,30 @@ namespace AccountingSystem.Services.Implementations
         }
         private async Task<List<Claim>> GetClaims()
         {
-            var claims = new List<Claim>
-            {
-                new Claim(ClaimTypes.NameIdentifier, _employee!.Id.ToString()),
-                new Claim(ClaimTypes.Name, _employee!.UserName!),
-            };
             var group = await _unitOfWork.Repository<Group>()
                 .NoTrackingSelect()
                 .Include(g => g.GroupRoles.Where(gr =>
                     !gr.IsDeleted && !gr.Role.IsDeleted))
                 .ThenInclude(gr => gr.Role)
                 .FirstOrDefaultAsync(g =>
-                    g.Id == _employee.GroupGuid && !g.IsDeleted);
+                    g.Id == _employee!.GroupGuid && !g.IsDeleted);
 
             if (group is null)
-                throw new GroupNotFoundException(_employee.GroupGuid);
+                throw new GroupNotFoundException(_employee!.GroupGuid);
 
-            var roles = group.GroupRoles.Select(gr => gr.Role.RoleName);
+            var claims = new List<Claim> {
+                new Claim(JwtRegisteredClaimNames.Sub, _employee!.Id.ToString()),
+                new Claim(JwtRegisteredClaimNames.Name, _employee.UserName!),
+                new Claim("group", group.GroupName)
+            };
 
-            foreach (var role in roles)
-            {
-                claims.Add(new Claim(ClaimTypes.Role, role));
-            }
+            var roles = group.GroupRoles
+                .Select(gr => gr.Role.RoleName)
+                .Distinct();
+
+            claims.AddRange(roles.Select(role =>
+                new Claim("role", role)));
+
             return claims;
         }
         private JwtSecurityToken GenerateTokenOptions(SigningCredentials signingCredentials, List<Claim> claims)
@@ -204,15 +207,8 @@ namespace AccountingSystem.Services.Implementations
 
             return Convert.ToHexString(hash);
         }
-        private CookieOptions GetCookieOptions()
-        {
-            return new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = true,
-                SameSite = SameSiteMode.Strict,
-                Path = "/api"
-            };
-        }
+
+
+        
     }
 }

@@ -7,7 +7,6 @@ import {
 
 import type {LoginDto} from "../types/auth"
 
-
 const authUrl = '/api/authentication/login'
 const refreshPath = '/api/token/refresh'
 const authApi = axios.create({

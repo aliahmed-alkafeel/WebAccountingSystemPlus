@@ -1,0 +1,43 @@
+.insert-card {
+  --inset: clamp(1rem, 4vw, 1.5rem);
+  border-radius: 1.25rem;
+  box-shadow: 0 20px 64px rgba(var(--v-theme-shadow), 0.2);
+}
+
+.insert-header {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 1.125rem var(--inset);
+  background: linear-gradient(to left, rgb(var(--v-theme-surface-tint)), rgb(var(--v-theme-surface)));
+  border-block-end: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+}
+
+.insert-header h2 {
+  flex: 1;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.insert-actions {
+  gap: 0.75rem;
+  padding: 1rem var(--inset);
+  border-block-start: 1px solid rgba(var(--v-theme-on-surface), 0.1);
+}
+
+.insert-button {
+  min-width: 6rem;
+  height: 2.625rem;
+  padding-inline: 1.125rem;
+  border-radius: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: normal;
+}
+
+.insert-button.v-btn--variant-outlined {
+  border-color: rgb(var(--v-theme-outline));
+}
+
+.insert-button.bg-primary {
+  box-shadow: 0 3px 8px rgba(var(--v-theme-primary), 0.18);
+}

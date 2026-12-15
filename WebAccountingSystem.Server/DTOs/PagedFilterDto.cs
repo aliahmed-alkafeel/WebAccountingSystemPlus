@@ -4,7 +4,6 @@ namespace WebAccountingSystem.Server.DTOs
 {
     public class PagedFilterDto : BaseQuery
     {
-
         public string? Search { get; set; }
         public string? Sort { get; set; }
 

@@ -50,7 +50,8 @@ namespace AccountingSystem.Controllers
             [FromRoute] Guid id,
             CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            var result = await _accountsTreeService.GetAccountByIdAsync(id, cancellationToken);
+            return Ok(result);
         }
 
         [Authorize(Roles = UserRole.ManageAccountsTree)]

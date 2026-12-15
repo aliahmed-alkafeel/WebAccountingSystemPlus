@@ -51,7 +51,8 @@ namespace AccountingSystem.Controllers
             [FromRoute] Guid id,
             CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            var result = await _itemService.GetItemByIdAsync(id, cancellationToken);
+            return Ok(result);
         }
 
         [Authorize(Roles = UserRole.ManageItems)]

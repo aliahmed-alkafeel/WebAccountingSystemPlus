@@ -45,11 +45,11 @@ namespace AccountingSystem.Controllers
 
         [Authorize(Roles = UserRole.AccessCurrency)]
         [HttpGet("{id:guid}")]
-        public async Task<IActionResult> GetById(
-            [FromRoute] Guid id,
+        public async Task<IActionResult> GetById([FromRoute] Guid id,
             CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            var result = await _currencyService.GetCurrencyByIdAsync(id, cancellationToken);
+            return Ok(result);
         }
 
         [Authorize(Roles = UserRole.ManageCurrency)]

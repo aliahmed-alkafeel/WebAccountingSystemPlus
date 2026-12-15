@@ -1,29 +1,51 @@
 <script setup lang="ts">
-import { ref, useTemplateRef } from 'vue'
+import { reactive, ref, useTemplateRef } from 'vue'
 import AppHeader from '../components/shared/AppHeader.vue'
-import InsertEntity from '../components/shared/InsertEntity.vue'
+import EntityForm from '../components/shared/EntityForm.vue'
+import DeleteEntity from '../components/shared/DeleteEntity.vue'
+import { useEntityForm } from '@/composables/useEntityForm'
 import { useEntityOptions } from '@/composables/useEntityOptions'
 import { useDate } from 'vuetify'
 import { createVoucherRules as rules } from '@/validators/vouchers'
 import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
-import EntityList, { type Column } from '../components/EntityList.vue'
+import EntityList, { type Column, type Row } from '../components/EntityList.vue'
 import { formatDate } from '../components/entityListFormat'
 
 const list = useTemplateRef('list')
 const accounts = useEntityOptions('/api/accounts')
 const currencies = useEntityOptions<{ id: string; currencyEqual: number }>('/api/currencies')
-const voucher = ref({
-  voucherType: '',
-  accountTreeGuid: null as string | null,
-  currencyGuid: null as string | null,
-  currencyEqualValue: 1,
-  amount: '',
-  date: useDate().toISO(new Date()),
-  notes: '',
-})
+const dates = useDate()
+
+function newVoucher() {
+  return {
+    voucherNumber: undefined as string | undefined,
+    voucherType: '',
+    accountTreeGuid: null as string | null,
+    currencyGuid: null as string | null,
+    currencyEqualValue: 1,
+    amount: '' as number | '',
+    date: dates.toISO(new Date()),
+    notes: '',
+  }
+}
+
+const form = reactive(useEntityForm('/api/vouchers', newVoucher))
+
+function editVoucher(row: Row) {
+  const account = row.accountTree as { id: string } | null
+  const currency = row.currency as { id: string } | null
+  form.edit({
+    ...row,
+    accountTreeGuid: account?.id ?? null,
+    currencyGuid: currency?.id ?? null,
+    currencyEqualValue: Number(row.currencyEqualValue ?? 1),
+    amount: Number(row.amount),
+    date: String(row.date).slice(0, 10),
+  })
+}
 
 function selectCurrency(id: string | null) {
-  voucher.value.currencyEqualValue = currencies.options.items.find(c => c.id === id)?.currencyEqual ?? 1
+  form.data.currencyEqualValue = currencies.options.items.find(c => c.id === id)?.currencyEqual ?? 1
 }
 
 const query = ref<ListQuery>({})
@@ -48,48 +70,64 @@ const columns: Column[] = [
 
 <template>
   <section>
-    <AppHeader title="السندات">
-      <InsertEntity
-        type="سند"
-        endpoint="/api/vouchers"
-        :data="voucher"
-        @open="accounts.load(); currencies.load()"
-        @saved="list?.reload()"
-      >
-        <v-select
-          v-model="voucher.voucherType"
-          :items="['سند قبض', 'سند صرف']"
-          label="نوع السند"
-          :rules="rules.voucherType"
-        />
-        <v-autocomplete
-          v-model="voucher.accountTreeGuid"
-          v-bind="accounts.options"
-          item-title="accountName"
-          label="الحساب"
-          :rules="rules.accountTreeGuid"
-        />
-        <v-autocomplete
-          v-model="voucher.currencyGuid"
-          v-bind="currencies.options"
-          item-title="currencyName"
-          label="العملة"
-          :rules="rules.currencyGuid"
-          @update:model-value="selectCurrency"
-        />
-        <v-text-field
-          v-model.number="voucher.currencyEqualValue"
-          type="number"
-          step="0.000001"
-          label="سعر الصرف"
-          :rules="rules.currencyEqualValue"
-        />
-        <v-text-field v-model.number="voucher.amount" type="number" label="المبلغ" :rules="rules.amount" />
-        <v-text-field v-model="voucher.date" type="date" label="التاريخ" :rules="rules.date" />
-        <v-textarea v-model="voucher.notes" label="الملاحظات" rows="2" :rules="rules.notes" />
-      </InsertEntity>
-    </AppHeader>
+    <AppHeader title="السندات" type="سند" @add="form.insert()" />
+    <EntityForm
+      v-model="form.formOpen"
+      :mode="form.mode"
+      type="سند"
+      :endpoint="form.endpoint"
+      :data="form.data"
+      @open="accounts.load(); currencies.load()"
+      @saved="list?.reload()"
+    >
+      <v-select
+        class="half"
+        v-model="form.data.voucherType"
+        :items="['سند قبض', 'سند صرف']"
+        label="نوع السند"
+        :rules="rules.voucherType"
+      />
+      <v-text-field class="half" v-model="form.data.date" type="date" label="التاريخ" :rules="rules.date" />
+      <v-autocomplete
+        class="half"
+        v-model="form.data.accountTreeGuid"
+        v-bind="accounts.options"
+        item-title="accountName"
+        label="الحساب"
+        :rules="rules.accountTreeGuid"
+      />
+      <v-text-field class="half" v-model.number="form.data.amount" type="number" label="المبلغ" :rules="rules.amount" />
+      <v-autocomplete
+        class="half"
+        v-model="form.data.currencyGuid"
+        v-bind="currencies.options"
+        item-title="currencyName"
+        label="العملة"
+        :rules="rules.currencyGuid"
+        @update:model-value="selectCurrency"
+      />
+      <v-text-field
+        class="half"
+        v-model.number="form.data.currencyEqualValue"
+        type="number"
+        step="0.000001"
+        label="سعر الصرف"
+        :rules="rules.currencyEqualValue"
+      />
+      <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="rules.notes" />
+    </EntityForm>
+    <DeleteEntity
+      v-model="form.deleteOpen"
+      type="سند"
+      :endpoint="form.endpoint"
+      :name="form.recordName"
+      @deleted="list?.reload()"
+    />
     <EntityFilters search-label="رقم السند أو اسم الحساب" :filters="filters" @apply="query = $event" />
-    <EntityList ref="list" endpoint="/api/vouchers/GetPaged" :columns="columns" :query="query" />
+    <EntityList
+      ref="list" endpoint="/api/vouchers/GetPaged" :columns="columns" :query="query"
+      @edit="editVoucher"
+      @delete="row => form.confirmDelete(row.id, row.voucherNumber)"
+    />
   </section>
 </template>

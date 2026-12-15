@@ -1,5 +1,6 @@
 
 using AccountingSystem.Services.Interfaces;
+using AccountingSystem.Data;
 using AccountingSystem.Repositories.Interfaces;
 using AccountingSystem.DTOs;
 using AccountingSystem.Entities;
@@ -8,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -20,34 +22,51 @@ namespace AccountingSystem.Services.Implementations
     public class AccountsTreesService : IAccountsTreeService
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly AccountantDbContext _context;
         private readonly ILoggerManager _logger;
 
-        public AccountsTreesService(IUnitOfWork unitOfWork, ILoggerManager logger)
+        public AccountsTreesService(IUnitOfWork unitOfWork, ILoggerManager logger, AccountantDbContext context)
         {
             _unitOfWork = unitOfWork;
+            _context = context;
             _logger = logger;
         }
 
-        public Task<PagedResultDto<AccountsTreeDto, AccountsTreeFilterDto>> GetPagedAccountsAsync(AccountsTreeFilterDto filter)
+        public async Task<PagedResultDto<AccountsTreeDto, AccountsTreeFilterDto>> GetPagedAccountsAsync(AccountsTreeFilterDto filter)
         {
             var query = _unitOfWork.Repository<AccountsTree>().NoTrackingSelect();
+            var search = filter.Search?.Trim() ?? string.Empty;
+            var filtered = search.Length > 0 || filter.IsActive.HasValue || filter.IsLeaf.HasValue;
 
-            if (filter.Search?.Trim() is { Length: > 0 } search)
-                query = query.Where(account => account.AccountCode.Contains(search) || account.AccountName.Contains(search));
-            if (filter.IsActive is bool isActive)
-                query = query.Where(account => account.IsActive == isActive);
-            if (filter.IsLeaf is bool isLeaf)
-                query = query.Where(account => account.IsLeaf == isLeaf);
+            if (filter.Tree && !filter.ParentGuid.HasValue && filtered)
+            {
+                var ids = await GetPathIdsAsync(filter.CancellationToken, search: search,
+                    isActive: filter.IsActive, isLeaf: filter.IsLeaf);
+                query = query.Where(account => ids.Contains(account.Id));
+            }
+            else
+            {
+                if (filter.Tree || filter.ParentGuid.HasValue)
+                    query = query.Where(account => account.ParentGuid == filter.ParentGuid);
+                if (search.Length > 0)
+                    query = query.Where(account => account.AccountCode.Contains(search) || account.AccountName.Contains(search));
+                if (filter.IsActive is bool isActive)
+                    query = query.Where(account => account.IsActive == isActive);
+                if (filter.IsLeaf is bool isLeaf)
+                    query = query.Where(account => account.IsLeaf == isLeaf);
+            }
 
             var ordered = filter.Sort switch
             {
                 "accountCode_asc" => query.OrderBy(account => account.AccountCode),
+                "accountCode_desc" => query.OrderByDescending(account => account.AccountCode),
                 "accountName_asc" => query.OrderBy(account => account.AccountName),
                 "accountName_desc" => query.OrderByDescending(account => account.AccountName),
+                _ when filter.Tree || filter.ParentGuid.HasValue => query.OrderBy(account => account.AccountCode),
                 _ => query.OrderByDescending(account => account.AccountCode)
             };
 
-            return ordered.ThenBy(account => account.Id).ToPagedResultAsync(filter, account => new AccountsTreeDto
+            Expression<Func<AccountsTree, AccountsTreeDto>> project = account => new AccountsTreeDto
             {
                 Id = account.Id,
                 ParentGuid = account.ParentGuid,
@@ -61,8 +80,48 @@ namespace AccountingSystem.Services.Implementations
                     Id = account.Parent.Id,
                     AccountName = account.Parent.AccountName
                 }
-            });
+            };
+
+            var sorted = ordered.ThenBy(account => account.Id);
+            if (filter.PageSize != -1)
+                return await sorted.ToPagedResultAsync(filter, project);
+
+            var items = await sorted.Select(project).ToListAsync(filter.CancellationToken);
+            return new PagedResultDto<AccountsTreeDto, AccountsTreeFilterDto>
+            {
+                Filter = filter,
+                Items = new PaginatedListDto<AccountsTreeDto>
+                {
+                    Items = items,
+                    CurrentPage = 1,
+                    PageSize = -1,
+                    TotalCount = items.Count,
+                    TotalPages = items.Count == 0 ? 0 : 1
+                }
+            };
         }
+
+        // نجلب مسارات نتائج البحث أو مسار الأب المقترح دفعة واحدة.
+        private Task<List<Guid>> GetPathIdsAsync(CancellationToken cancellationToken,
+            Guid? accountId = null, string search = "", bool? isActive = null, bool? isLeaf = null) =>
+            _context.Database.SqlQuery<Guid>($"""
+                WITH Paths AS (
+                    SELECT Id, ParentGuid, CAST(CONVERT(char(36), Id) AS varchar(max)) AS Visited
+                    FROM AccountTrees
+                    WHERE IsDeleted = 0
+                      AND ({accountId} IS NULL OR Id = {accountId})
+                      AND ({search} = N'' OR CHARINDEX({search}, AccountCode) > 0 OR CHARINDEX({search}, AccountName) > 0)
+                      AND IsActive = COALESCE({isActive}, IsActive)
+                      AND IsLeaf = COALESCE({isLeaf}, IsLeaf)
+                    UNION ALL
+                    SELECT p.Id, p.ParentGuid, child.Visited + ',' + CONVERT(char(36), p.Id)
+                    FROM AccountTrees p
+                    JOIN Paths child ON p.Id = child.ParentGuid
+                    WHERE p.IsDeleted = 0 AND CHARINDEX(CONVERT(char(36), p.Id), child.Visited) = 0
+                )
+                SELECT DISTINCT Id AS [Value] FROM Paths
+                OPTION (MAXRECURSION 0)
+                """).ToListAsync(cancellationToken);
 
         public async Task<List<AccountsTreeDto>> GetAllAccountsAsync(CancellationToken cancellationToken = default)
         {
@@ -441,24 +500,12 @@ namespace AccountingSystem.Services.Implementations
             Guid newParentId,
             CancellationToken cancellationToken = default)
         {
-            Guid? current = newParentId;
-
-            while (current.HasValue)
+            var path = await GetPathIdsAsync(cancellationToken, newParentId);
+            if (path.Contains(accountId))
             {
-                if (current.Value == accountId)
-                {
-                    _logger.LogWarn($"AccountsTreesService: Account with ID {accountId} cannot be moved under itself or one of its descendants.");
-                    throw new InvalidOperationException(
-                        "لا يمكن نقل الحساب تحت نفسه أو تحت أحد حساباته الفرعية.");
-                }
-
-                var id = current.Value;
-
-                current = await _unitOfWork.Repository<AccountsTree>()
-                    .NoTrackingSelect()
-                    .Where(a => a.Id == id)
-                    .Select(a => a.ParentGuid)
-                    .FirstOrDefaultAsync(cancellationToken);
+                _logger.LogWarn($"AccountsTreesService: Account with ID {accountId} cannot be moved under itself or one of its descendants.");
+                throw new InvalidOperationException(
+                    "لا يمكن نقل الحساب تحت نفسه أو تحت أحد حساباته الفرعية.");
             }
         }
     }

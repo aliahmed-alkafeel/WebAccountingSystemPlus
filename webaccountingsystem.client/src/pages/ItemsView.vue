@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { ref, useTemplateRef } from 'vue'
+import { reactive, ref, useTemplateRef } from 'vue'
 import AppHeader from '../components/shared/AppHeader.vue'
-import InsertEntity from '../components/shared/InsertEntity.vue'
+import EntityForm from '../components/shared/EntityForm.vue'
+import DeleteEntity from '../components/shared/DeleteEntity.vue'
+import { useEntityForm } from '@/composables/useEntityForm'
 import { useEntityOptions } from '@/composables/useEntityOptions'
 import { createItemRules as rules } from '@/validators/items'
 import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
@@ -9,7 +11,19 @@ import EntityList, { type Row } from '../components/EntityList.vue'
 
 const list = useTemplateRef('list')
 const categories = useEntityOptions('/api/categories')
-const item = ref({ name: '', categoryGuid: null as string | null, price: '', isActive: true, notes: '' })
+const form = reactive(useEntityForm('/api/items', () => ({
+  name: '',
+  barcode: '',
+  categoryGuid: null as string | null,
+  price: '' as number | '',
+  isActive: true,
+  notes: '',
+})))
+
+function editItem(row: Row) {
+  const category = row.category as { id: string } | null
+  form.edit({ ...row, categoryGuid: category?.id ?? null, price: Number(row.price) })
+}
 
 const query = ref<ListQuery>({})
 const filters: ListFilter[] = [
@@ -19,7 +33,7 @@ const filters: ListFilter[] = [
 ]
 
 const columns = [
-  { key: 'code', title: 'رمز المادة', width: 13, sortable: false },
+  { key: 'barcode', title: 'الباركود', width: 17 },
   { key: 'name', title: 'الاسم', width: 22 },
   { key: 'category.name', title: 'الصنف', width: 16 },
   {
@@ -39,28 +53,46 @@ function itemRowProps({ item }: { item: Row }) {
 
 <template>
   <section>
-    <AppHeader title="المواد">
-      <InsertEntity
-        type="منتج"
-        endpoint="/api/items"
-        :data="item"
-        @open="categories.load"
-        @saved="list?.reload()"
-      >
-        <v-text-field v-model="item.name" label="اسم المنتج" :rules="rules.name" />
-        <v-autocomplete
-          v-model="item.categoryGuid"
-          v-bind="categories.options"
-          item-title="name"
-          label="الصنف"
-          :rules="rules.categoryGuid"
-        />
-        <v-text-field v-model.number="item.price" label="السعر" type="number" step="0.01" :rules="rules.price" />
-        <v-checkbox v-model="item.isActive" label="فعّال" hide-details />
-        <v-textarea v-model="item.notes" label="الملاحظات" rows="2" :rules="rules.notes" />
-      </InsertEntity>
-    </AppHeader>
-    <EntityFilters search-label="اسم المادة" :filters="filters" @apply="query = $event" />
+    <AppHeader title="المواد" type="منتج" @add="form.insert()" />
+    <EntityForm
+      v-model="form.formOpen"
+      :mode="form.mode"
+      type="منتج"
+      :endpoint="form.endpoint"
+      :data="form.data"
+      @open="categories.load"
+      @saved="list?.reload()"
+    >
+      <v-text-field
+        v-model="form.data.barcode"
+        label="الباركود"
+        prepend-inner-icon="mdi-barcode"
+        dir="ltr"
+        autocomplete="off"
+        :rules="rules.barcode"
+        @keydown.enter.prevent
+      />
+      <v-text-field class="half" v-model="form.data.name" label="اسم المنتج" :rules="rules.name" />
+      <v-autocomplete
+        class="half"
+        v-model="form.data.categoryGuid"
+        v-bind="categories.options"
+        item-title="name"
+        label="الصنف"
+        :rules="rules.categoryGuid"
+      />
+      <v-text-field class="half" v-model.number="form.data.price" label="السعر" type="number" step="0.01" :rules="rules.price" />
+      <v-checkbox class="half" v-model="form.data.isActive" label="فعّال" hide-details />
+      <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="rules.notes" />
+    </EntityForm>
+    <DeleteEntity
+      v-model="form.deleteOpen"
+      type="منتج"
+      :endpoint="form.endpoint"
+      :name="form.recordName"
+      @deleted="list?.reload()"
+    />
+    <EntityFilters search-label="اسم المادة أو الباركود" :filters="filters" @apply="query = $event" />
 <EntityList
   ref="list"
   class="items-table"
@@ -68,8 +100,13 @@ function itemRowProps({ item }: { item: Row }) {
   :columns="columns"
   :query="query"
   :row-props="itemRowProps"
+  @edit="editItem"
+  @delete="row => form.confirmDelete(row.id, row.name)"
 >
 
+  <template #item.barcode="{ value }">
+    <bdi dir="ltr">{{ value }}</bdi>
+  </template>
   <template #item.isActive="{ value }">
     <v-chip :color="value === true ? 'success' : 'secondary'" size="small">
       {{ value === true ? 'فعّال' : 'غير فعّال' }}
@@ -78,17 +115,3 @@ function itemRowProps({ item }: { item: Row }) {
 </EntityList>
   </section>
 </template>
-<style scoped>
-.items-table :deep(tbody tr > td) {
-  padding-block: 12px;
-}
-
-.items-table :deep(tbody tr:hover > td) {
-  background-color: rgb(var(--v-theme-surface-tint));
-}
-
-  .items-table :deep(tbody tr.inactive-row > td) {
-    background-color: rgb(var(--v-theme-surface-muted));
-    color: rgb(var(--v-theme-secondary));
-  }
-</style>

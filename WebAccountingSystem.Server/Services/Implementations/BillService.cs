@@ -241,7 +241,8 @@ namespace AccountingSystem.Services.Implementations
                     Item = new ItemDto
                     {
                         Id = bi.Item.Id,
-                        Name = bi.Item.Name
+                        Name = bi.Item.Name,
+                        Barcode = bi.Item.Barcode
                     }
                 })
                 .ToListAsync(cancellationToken);

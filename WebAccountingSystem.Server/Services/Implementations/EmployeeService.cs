@@ -191,7 +191,8 @@ namespace AccountingSystem.Services.Implementations
                 EmployeeStartingDate = model.EmployeeStartingDate.Date,
                 EmployeeEndingDate = model.EmployeeEndingDate?.Date,
                 PhoneNumber = model.PhoneNumber,
-                GroupGuid = model.GroupGuid
+                GroupGuid = model.GroupGuid,
+                Notes = model.Notes
             };
 
             var result = await _userManager.CreateAsync(employee, model.Password);

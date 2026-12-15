@@ -5,6 +5,7 @@ using AccountingSystem.Exceptions.NotFound;
 using AccountingSystem.Repositories.Implementations;
 using AccountingSystem.Repositories.Interfaces;
 using AccountingSystem.Services.Interfaces;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
@@ -13,6 +14,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using WebAccountingSystem.Server.DTOs;
 using WebAccountingSystem.Server.DTOs.ItemDTOs;
+using WebAccountingSystem.Server.Exceptions;
 using WebAccountingSystem.Server.Extensions;
 
 namespace AccountingSystem.Services.Implementations
@@ -43,6 +45,7 @@ namespace AccountingSystem.Services.Implementations
                 {
                     Id = i.Id,
                     Name = i.Name,
+                    Barcode = i.Barcode,
                     Price = i.Price,
                     IsActive = i.IsActive,
                     Notes = i.Notes,
@@ -63,9 +66,9 @@ namespace AccountingSystem.Services.Implementations
         {
             var items = _unitOfWork.Repository<Item>().NoTrackingSelect();
 
-            if (!string.IsNullOrWhiteSpace(filter.Search))
+            if (filter.Search?.Trim() is { Length: > 0 } search)
             {
-                items = items.Where(item => item.Name.Contains(filter.Search));
+                items = items.Where(item => item.Name.Contains(search) || item.Barcode.Contains(search));
             }
 
             if (filter.MinPrice is decimal minPrice)
@@ -91,6 +94,8 @@ namespace AccountingSystem.Services.Implementations
             var orderedItems = filter.Sort switch
             {
                 "name_desc" => items.OrderByDescending(item => item.Name),
+                "barcode_asc" => items.OrderBy(item => item.Barcode),
+                "barcode_desc" => items.OrderByDescending(item => item.Barcode),
                 "price_asc" => items.OrderBy(item => item.Price),
                 "price_desc" => items.OrderByDescending(item => item.Price),
                 "isActive_asc" => items.OrderBy(item => item.IsActive),
@@ -109,7 +114,7 @@ namespace AccountingSystem.Services.Implementations
                     {
                         Id = item.Id,
                         Name = item.Name,
-                        Code = item.Code,
+                        Barcode = item.Barcode,
                         Price = item.Price,
                         IsActive = item.IsActive,
                         Notes = item.Notes,
@@ -140,6 +145,7 @@ namespace AccountingSystem.Services.Implementations
                 {
                     Id = i.Id,
                     Name = i.Name,
+                    Barcode = i.Barcode,
                     Price = i.Price,
                     IsActive = i.IsActive,
                     Notes = i.Notes,
@@ -169,12 +175,13 @@ namespace AccountingSystem.Services.Implementations
 
             var cancellationToken = model.CancellationToken;
 
-            // لا يُضاف أي سجل جديد ما لم توجد عملة رئيسية واحدة بالضبط.
+            // لا يُضاف أي سجل جديد ما لم توجد عملة رئيسية واحدة .
             await _currencyService.EnsureExactlyOneMainCurrencyAsync("إضافة المادة", cancellationToken);
 
             var item = new Item
             {
                 Name = model.Name,
+                Barcode = model.Barcode.Trim(),
                 Price = model.Price.Value,
                 IsActive = model.IsActive,
                 Notes = model.Notes,
@@ -183,7 +190,7 @@ namespace AccountingSystem.Services.Implementations
 
             await _unitOfWork.Repository<Item>().AddAsync(item, cancellationToken);
 
-            var created = await _unitOfWork.SaveChangesAsync(cancellationToken) > 0;
+            var created = await SaveItemAsync(cancellationToken) > 0;
 
             if (created)
             {
@@ -225,6 +232,7 @@ namespace AccountingSystem.Services.Implementations
               cancellationToken);
 
             item.Name = model.Name;
+            item.Barcode = model.Barcode.Trim();
             item.Price = model.Price.Value;
             item.IsActive = model.IsActive;
             item.Notes = model.Notes;
@@ -233,10 +241,24 @@ namespace AccountingSystem.Services.Implementations
             _unitOfWork.Repository<Item>().Update(item);
 
             // الحفظ بدون تغيير فعلي لا يُعد فشلاً؛ الأخطاء الحقيقية تُرمى كاستثناءات.
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await SaveItemAsync(cancellationToken);
 
             _logger.LogInfo($"ItemService: Item with ID {item.Id} updated successfully.");
             return await GetItemByIdAsync(item.Id, cancellationToken);
+        }
+
+        private async Task<int> SaveItemAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await _unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex) when (
+                ex.InnerException is SqlException { Number: 2601 or 2627 } sql &&
+                sql.Message.Contains("IX_Items_Barcode_IsDeleted_DeletedAt"))
+            {
+                throw new ConflictException("الباركود مستخدم لمادة أخرى.");
+            }
         }
 
         private async Task EnsureCategoryCanBeAssignedAsync(

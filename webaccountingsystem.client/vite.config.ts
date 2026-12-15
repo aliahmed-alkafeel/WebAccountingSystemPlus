@@ -46,6 +46,7 @@ export default defineConfig({
         }
     },
     server: {
+      open: false,
         proxy: {
             '/api': {
                 target,
