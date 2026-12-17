@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { filterRules } from '@/validators/filters'
 
 defineProps<{ label: string }>()
 const search = defineModel<string | null>({ required: true })
@@ -13,6 +14,7 @@ const search = defineModel<string | null>({ required: true })
     density="compact"
     variant="outlined"
     clearable
-    hide-details
+    :rules="filterRules.search"
+    hide-details="auto"
   />
 </template>

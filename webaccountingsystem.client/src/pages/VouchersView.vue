@@ -4,16 +4,18 @@ import AppHeader from '../components/shared/AppHeader.vue'
 import EntityForm from '../components/shared/EntityForm.vue'
 import DeleteEntity from '../components/shared/DeleteEntity.vue'
 import { useEntityForm } from '@/composables/useEntityForm'
+import { hasPermission } from '@/services/permissionService'
 import { useEntityOptions } from '@/composables/useEntityOptions'
 import { useDate } from 'vuetify'
-import { createVoucherRules as rules } from '@/validators/vouchers'
 import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
 import EntityList, { type Column, type Row } from '../components/EntityList.vue'
 import { formatDate } from '../components/entityListFormat'
+import { voucherRules } from '@/validators/vouchers'
+import { filterRules } from '@/validators/filters'
 
 const list = useTemplateRef('list')
-const accounts = useEntityOptions('/api/accounts')
-const currencies = useEntityOptions<{ id: string; currencyEqual: number }>('/api/currencies')
+const accounts = useEntityOptions('/api/accounts', 'عرض شجرة الحسابات')
+const currencies = useEntityOptions<{ id: string; currencyEqual: number }>('/api/currencies', 'عرض العملات')
 const dates = useDate()
 
 function newVoucher() {
@@ -50,8 +52,8 @@ function selectCurrency(id: string | null) {
 
 const query = ref<ListQuery>({})
 const filters: ListFilter[] = [
-  { key: 'voucherType', label: 'نوع السند' },
-  { key: 'minAmount', label: 'الحد الأدنى للمبلغ', type: 'number' },
+  { key: 'voucherType', label: 'نوع السند', rules: filterRules.voucherType },
+  { key: 'minAmount', label: 'الحد الأدنى للمبلغ', type: 'number', rules: filterRules.minAmount },
   { key: 'fromDate', label: 'من تاريخ', type: 'date' },
   { key: 'toDate', label: 'إلى تاريخ', type: 'date' },
 ]
@@ -70,8 +72,9 @@ const columns: Column[] = [
 
 <template>
   <section>
-    <AppHeader title="السندات" type="سند" @add="form.insert()" />
+    <AppHeader title="السندات" type="سند" :can-add="hasPermission('إدارة السندات')" @add="form.insert()" />
     <EntityForm
+      v-if="hasPermission('إدارة السندات')"
       v-model="form.formOpen"
       :mode="form.mode"
       type="سند"
@@ -85,25 +88,37 @@ const columns: Column[] = [
         v-model="form.data.voucherType"
         :items="['سند قبض', 'سند صرف']"
         label="نوع السند"
-        :rules="rules.voucherType"
+        :rules="voucherRules.voucherType"
       />
-      <v-text-field class="half" v-model="form.data.date" type="date" label="التاريخ" :rules="rules.date" />
+      <v-text-field
+        class="half"
+        v-model="form.data.date"
+        type="date"
+        label="التاريخ"
+        :rules="voucherRules.date"
+      />
       <v-autocomplete
         class="half"
         v-model="form.data.accountTreeGuid"
         v-bind="accounts.options"
         item-title="accountName"
         label="الحساب"
-        :rules="rules.accountTreeGuid"
+        :rules="voucherRules.accountTreeGuid"
       />
-      <v-text-field class="half" v-model.number="form.data.amount" type="number" label="المبلغ" :rules="rules.amount" />
+      <v-text-field
+        class="half"
+        v-model.number="form.data.amount"
+        type="number"
+        label="المبلغ"
+        :rules="voucherRules.amount"
+      />
       <v-autocomplete
         class="half"
         v-model="form.data.currencyGuid"
         v-bind="currencies.options"
         item-title="currencyName"
         label="العملة"
-        :rules="rules.currencyGuid"
+        :rules="voucherRules.currencyGuid"
         @update:model-value="selectCurrency"
       />
       <v-text-field
@@ -112,11 +127,12 @@ const columns: Column[] = [
         type="number"
         step="0.000001"
         label="سعر الصرف"
-        :rules="rules.currencyEqualValue"
+        :rules="voucherRules.currencyEqualValue"
       />
-      <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="rules.notes" />
+      <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="voucherRules.notes" />
     </EntityForm>
     <DeleteEntity
+      v-if="hasPermission('إدارة السندات')"
       v-model="form.deleteOpen"
       type="سند"
       :endpoint="form.endpoint"
@@ -125,6 +141,7 @@ const columns: Column[] = [
     />
     <EntityFilters search-label="رقم السند أو اسم الحساب" :filters="filters" @apply="query = $event" />
     <EntityList
+      :can-manage="hasPermission('إدارة السندات')"
       ref="list" endpoint="/api/vouchers/GetPaged" :columns="columns" :query="query"
       @edit="editVoucher"
       @delete="row => form.confirmDelete(row.id, row.voucherNumber)"

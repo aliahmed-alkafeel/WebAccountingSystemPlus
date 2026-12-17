@@ -1,8 +1,9 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import MainLayout from '../layouts/MainLayout.vue'
 import axios from 'axios'
-import { getAccessToken } from '@/services/tokenService'
+import { clearAccessToken, getAccessToken } from '@/services/tokenService'
 import { refreshToken } from '@/services/authService'
+import { claims, hasPermission } from '@/services/permissionService'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -15,85 +16,83 @@ const router = createRouter({
     },
     {
       path: '/',
+      name: 'home',
       component: MainLayout,
+      meta: { requiresAuth: true },
       children: [
-        { path: '', redirect: { name: 'categories' } ,   meta: { requiresAuth: true } },
         {
           path: 'categories',
           name: 'categories',
+          meta: { permission: 'عرض الفئات' },
           component: () => import('../pages/CategoriesView.vue'),
-          meta: { requiresAuth: true },
         },
         {
           path: 'items',
           name: 'items',
+          meta: { permission: 'عرض الأصناف' },
           component: () => import('../pages/ItemsView.vue'),
-          meta: { requiresAuth: true },
         },
         {
           path: 'currencies',
           name: 'currencies',
+          meta: { permission: 'عرض العملات' },
           component: () => import('../pages/CurrenciesView.vue'),
-          meta: { requiresAuth: true },
         },
         {
           path: 'accounts',
           name: 'accounts',
+          meta: { permission: 'عرض شجرة الحسابات' },
           component: () => import('../pages/AccountsView.vue'),
-          meta: { requiresAuth: true },
         },
         {
           path: 'bills',
           name: 'bills',
+          meta: { permission: 'عرض الفواتير' },
           component: () => import('../pages/BillsView.vue'),
-          meta: { requiresAuth: true },
         },
         {
           path: 'vouchers',
           name: 'vouchers',
+          meta: { permission: 'عرض السندات' },
           component: () => import('../pages/VouchersView.vue'),
-          meta: { requiresAuth: true },
         },
         {
           path: 'employees',
           name: 'employees',
+          meta: { permission: 'عرض الموظفين' },
           component: () => import('../pages/EmployeesView.vue'),
-          meta: { requiresAuth: true },
         },
         {
           path: 'groups',
           name: 'groups',
+          meta: { permission: 'عرض المجموعات' },
           component: () => import('../pages/GroupsView.vue'),
-          meta: { requiresAuth: true },
         },
       ],
     },
   ],
 })
 
-router.beforeEach(async to =>{
-  if(!to.meta.requiresAuth) return true
-  if(getAccessToken()) return true
-  try{
-    await refreshToken()
-    return true
-  }
-  catch(error){
-        if (
-      axios.isAxiosError(error) &&
-      error.response?.status === 401
-    ) {
-      return '/login'
+router.beforeEach(async to => {
+  if (to.name === 'login' && getAccessToken()) return { name: 'home' }
+  if (!to.meta.requiresAuth) return true
+
+  if (!claims.value?.exp || claims.value.exp * 1000 <= Date.now()) {
+    try {
+      await refreshToken()
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.status === 401) {
+        clearAccessToken()
+        return { name: 'login' }
+      }
+      throw error
     }
-
-    throw error
   }
-})
 
-router.beforeEach((to) => {
-  if (to.name === 'login' && getAccessToken()) {
-    return { name: 'categories' }
-  }
-  return true
+  if (hasPermission(to.meta.permission)) return true
+
+  const firstPage = router.getRoutes().find(route => hasPermission(route.meta.permission))
+  if (firstPage) return firstPage.path
+  return to.name === 'home' ? true : { name: 'home' }
 })
 export default router

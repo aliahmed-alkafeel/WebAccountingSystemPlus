@@ -4,10 +4,11 @@ import AppHeader from '../components/shared/AppHeader.vue'
 import EntityForm from '../components/shared/EntityForm.vue'
 import DeleteEntity from '../components/shared/DeleteEntity.vue'
 import { useEntityForm } from '@/composables/useEntityForm'
-import { createCategoryRules as rules } from '@/validators/categories'
+import { hasPermission } from '@/services/permissionService'
 import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
 import EntityList, { type Column } from '../components/EntityList.vue'
 import { formatStatus } from '../components/entityListFormat'
+import { categoryRules } from '@/validators/categories'
 
 const list = useTemplateRef('list')
 const form = reactive(useEntityForm('/api/categories', () => ({
@@ -33,31 +34,38 @@ const columns: Column[] = [
 
 <template>
   <section>
-    <AppHeader title="الأصناف" type="صنف" @add="form.insert()" />
+    <AppHeader title="الأصناف" type="صنف" :can-add="hasPermission('إدارة الفئات')" @add="form.insert()" />
     <EntityForm
+      v-if="hasPermission('إدارة الفئات')"
       v-model="form.formOpen"
       :mode="form.mode"
       type="صنف"
       :endpoint="form.endpoint"
       :data="form.data"
-      @saved="list?.reload()"
-    >
-      <v-text-field class="half" v-model="form.data.name" label="اسم الصنف" :rules="rules.name" />
+      @saved="list?.reload()">
+
+      <v-text-field
+        class="half"
+        v-model="form.data.name"
+        label="اسم الصنف"
+        :rules="categoryRules.name"/>
+
       <v-checkbox class="half" v-model="form.data.isActive" label="فعّال" hide-details />
-      <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="rules.notes" />
+      <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="categoryRules.notes" />
     </EntityForm>
     <DeleteEntity
+      v-if="hasPermission('إدارة الفئات')"
       v-model="form.deleteOpen"
       type="صنف"
       :endpoint="form.endpoint"
       :name="form.recordName"
-      @deleted="list?.reload()"
-    />
+      @deleted="list?.reload()"/>
+
     <EntityFilters search-label="اسم الصنف" :filters="filters" @apply="query = $event" />
     <EntityList
+      :can-manage="hasPermission('إدارة الفئات')"
       ref="list" endpoint="/api/categories/GetPaged" :columns="columns" :query="query"
       @edit="form.edit"
-      @delete="row => form.confirmDelete(row.id, row.name)"
-    />
+      @delete="row => form.confirmDelete(row.id, row.name)" />
   </section>
 </template>

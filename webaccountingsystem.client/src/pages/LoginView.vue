@@ -1,30 +1,27 @@
 <script setup lang="ts">
 import axios from 'axios'
 import { ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import type { SubmitEventPromise } from 'vuetify'
+import { useRouter } from 'vue-router'
 import { login as signIn } from '@/services/authService'
-const route = useRoute()
 const router = useRouter()
 const username = ref('')
 const password = ref('')
 const submitting = ref(false)
 const error = ref('')
+import { loginRules } from '@/validators/login'
 
-async function login() {
+async function login(event: SubmitEventPromise) {
   if (submitting.value) return
   error.value = ''
   submitting.value = true
   try {
+    if (!(await event).valid) return
     await signIn({
       userName: username.value.trim(),
       password: password.value,
     })
-    const returnTo = route.query.returnTo
-    const name =
-      typeof returnTo === 'string' && returnTo !== 'login' && router.hasRoute(returnTo)
-        ? returnTo
-        : 'categories'
-    await router.replace({ name })
+    await router.replace({ name: 'home' })
   }
 
   catch (cause) {
@@ -49,7 +46,7 @@ async function login() {
         <p>حيث تُدار الحسابات، ويُنظَّم المخزون، وتُتابَع المبيعات</p>
       </header>
 
-      <form class="login-form" aria-label="تسجيل الدخول" @submit.prevent="login">
+      <v-form class="login-form" aria-label="تسجيل الدخول" @submit.prevent="login">
         <v-alert v-if="error" type="error" variant="tonal" density="compact" rounded="lg">
           {{ error }}
         </v-alert>
@@ -64,7 +61,9 @@ async function login() {
             color="primary"
             density="comfortable"
             variant="outlined"
-            hide-details
+            :validation-value="username.trim()"
+            :rules="loginRules.username"
+            hide-details="auto"
             required
           />
         </div>
@@ -80,7 +79,8 @@ async function login() {
             color="primary"
             density="comfortable"
             variant="outlined"
-            hide-details
+            :rules="loginRules.password"
+            hide-details="auto"
             required
           />
         </div>
@@ -97,7 +97,7 @@ async function login() {
         >
           تسجيل الدخول
         </v-btn>
-      </form>
+      </v-form>
     </v-card>
   </v-main>
 </template>

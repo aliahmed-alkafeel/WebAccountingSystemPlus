@@ -4,10 +4,11 @@ import AppHeader from '../components/shared/AppHeader.vue'
 import EntityForm from '../components/shared/EntityForm.vue'
 import DeleteEntity from '../components/shared/DeleteEntity.vue'
 import { useEntityForm } from '@/composables/useEntityForm'
-import { createCurrencyRules as rules } from '@/validators/currencies'
+import { hasPermission } from '@/services/permissionService'
 import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
 import EntityList, { type Column } from '../components/EntityList.vue'
 import { formatStatus } from '../components/entityListFormat'
+import { currencyRules } from '@/validators/currencies'
 
 const list = useTemplateRef('list')
 const form = reactive(useEntityForm('/api/currencies', () => ({
@@ -43,8 +44,9 @@ const columns: Column[] = [
 
 <template>
   <section>
-    <AppHeader title="العملات" type="عملة" @add="form.insert()" />
+    <AppHeader title="العملات" type="عملة" :can-add="hasPermission('إدارة العملات')" @add="form.insert()" />
     <EntityForm
+      v-if="hasPermission('إدارة العملات')"
       v-model="form.formOpen"
       :mode="form.mode"
       type="عملة"
@@ -52,8 +54,18 @@ const columns: Column[] = [
       :data="form.data"
       @saved="list?.reload()"
     >
-      <v-text-field class="half" v-model="form.data.currencyName" label="اسم العملة" :rules="rules.currencyName" />
-      <v-text-field class="half" v-model="form.data.currencySymbol" label="رمز العملة" :rules="rules.currencySymbol" />
+      <v-text-field
+        class="half"
+        v-model="form.data.currencyName"
+        label="اسم العملة"
+        :rules="currencyRules.currencyName"
+      />
+      <v-text-field
+        class="half"
+        v-model="form.data.currencySymbol"
+        label="رمز العملة"
+        :rules="currencyRules.currencySymbol"
+      />
       <v-checkbox
         class="half"
         v-model="form.data.isMain"
@@ -68,11 +80,12 @@ const columns: Column[] = [
         type="number"
         step="0.000001"
         :readonly="form.data.isMain"
-        :rules="rules.currencyEqual(form.data)"
+        :rules="currencyRules.currencyEqual(form.data.isMain)"
       />
-      <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="rules.notes" />
+      <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="currencyRules.notes" />
     </EntityForm>
     <DeleteEntity
+      v-if="hasPermission('إدارة العملات')"
       v-model="form.deleteOpen"
       type="عملة"
       :endpoint="form.endpoint"
@@ -81,6 +94,7 @@ const columns: Column[] = [
     />
     <EntityFilters search-label="اسم العملة أو رمزها" :filters="filters" @apply="query = $event" />
     <EntityList
+      :can-manage="hasPermission('إدارة العملات')"
       ref="list" endpoint="/api/currencies/GetPaged" :columns="columns" :query="query"
       @edit="form.edit"
       @delete="row => form.confirmDelete(row.id, row.currencyName)"

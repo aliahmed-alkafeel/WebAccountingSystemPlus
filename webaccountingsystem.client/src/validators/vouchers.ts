@@ -1,46 +1,11 @@
-import { maxInt, pagedFilterRules, payloadRules, type Rules } from './shared'
-
-export const createVoucherRules = {
-  ...payloadRules,
-  voucherType: [
-    ['$required', 'نوع السند مطلوب.'],
-    ['$maxLength', 20, 'لا يمكن أن يتجاوز نوع السند 20 حرفاً.'],
-    ['$oneOf', ['سند قبض', 'سند صرف'], 'نوع السند غير صالح.'],
-  ],
-  accountTreeGuid: [
-    ['$required', 'معرّف الحساب مطلوب.'],
-    ['$optionalGuid', 'معرّف الحساب غير صالح.'],
-  ],
-  currencyGuid: [['$requiredGuid', 'معرّف العملة مطلوب.']],
-  amount: [
-    ['$required', 'مبلغ السند مطلوب.'],
-    ['$integerRange', [1, maxInt], 'يجب أن يكون مبلغ السند عدداً صحيحاً بين 1 و2147483647.'],
-  ],
-  currencyEqualValue: [
-    ['$positive', 'يجب أن يكون سعر الصرف أكبر من صفر.'],
-    ['$decimal', [12, 6], 'يجب ألا يتجاوز سعر الصرف 12 رقماً قبل الفاصلة و6 أرقام بعدها.'],
-  ],
-  date: [['$requiredDate', 'تاريخ السند']],
-} satisfies Rules
+import type { RuleGroup } from './aliases'
 
 export const voucherRules = {
-  ...createVoucherRules,
-  accountTreeGuid: [['$requiredGuid', 'معرّف الحساب مطلوب.']],
-  voucherNumber: [
-    ['$required', 'رقم السند مطلوب.'],
-    ['$maxLength', 50, 'لا يمكن أن يتجاوز رقم السند 50 حرفاً.'],
-  ],
-} satisfies Rules
-
-export const updateVoucherRules = {
-  ...voucherRules,
-  accountTreeGuid: createVoucherRules.accountTreeGuid,
-} satisfies Rules
-
-export const voucherFilterRules = {
-  ...pagedFilterRules,
-  toDate: (form) => [
-    ['$dateFrom', form.fromDate, 'يجب أن يكون تاريخ النهاية في نفس يوم تاريخ البداية أو بعده.'],
-  ],
-  minAmount: [['$optionalIntegerRange', [0, maxInt], 'يجب أن يكون الحد الأدنى للمبلغ عدداً صحيحاً بين 0 و2147483647.']],
-} satisfies Rules
+  voucherType: ['$required'],
+  date: ['$required'],
+  accountTreeGuid: ['$required', '$notEmptyGuid'],
+  amount: ['$required', '$integer', '$positive'],
+  currencyGuid: ['$required', '$notEmptyGuid'],
+  currencyEqualValue: ['$required', '$number', '$positive'],
+  notes: [['$maxLength', 500]],
+} satisfies RuleGroup

@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Principal;
 
@@ -10,8 +11,7 @@ namespace AccountingSystem.Extensions
         {
             if (principal?.Identity is ClaimsIdentity claimsIdentity)
             {
-                var userIdClaim = claimsIdentity.FindFirst(ClaimTypes.NameIdentifier);
-
+                var userIdClaim = claimsIdentity.FindFirst(JwtRegisteredClaimNames.Sub);
                 if (userIdClaim != null && Guid.TryParse(userIdClaim.Value, out Guid userId))
                 {
                     return userId;

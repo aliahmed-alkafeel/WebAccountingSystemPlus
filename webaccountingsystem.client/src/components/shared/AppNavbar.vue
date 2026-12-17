@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useDisplay } from 'vuetify'
 import { logout } from '../../services/authService'
+import { hasPermission } from '@/services/permissionService'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue3-toastify'
 
@@ -33,6 +34,9 @@ const items = [
   { title: 'المجموعات', icon: 'mdi-account-group-outline', to: { name: 'groups' } },
   { title: 'تسجيل الخروج', icon: 'mdi-logout', onClick: handleLogout},
 ]
+const visibleItems = computed(() =>
+  items.filter(item => !item.to || hasPermission(router.resolve(item.to).meta.permission)),
+)
 
 function closeOnMobile() {
   if (mobile.value) drawer.value = false
@@ -98,7 +102,7 @@ function closeOnMobile() {
       density="compact"
     >
       <v-list-item
-        v-for="item in items"
+        v-for="item in visibleItems"
         :key="item.title"
         class="sidebar-link"
         color="accent"

@@ -5,11 +5,12 @@ import AppHeader from '../components/shared/AppHeader.vue'
 import EntityForm from '../components/shared/EntityForm.vue'
 import DeleteEntity from '../components/shared/DeleteEntity.vue'
 import { useEntityForm } from '@/composables/useEntityForm'
+import { hasPermission } from '@/services/permissionService'
 import { useAccountTree } from '@/composables/useAccountTree'
-import { createAccountsTreeRules as rules } from '@/validators/accountsTree'
 import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
 import EntityList, { type Column, type Row } from '../components/EntityList.vue'
 import { formatStatus } from '../components/entityListFormat'
+import { accountRules } from '@/validators/accountsTree'
 
 const list = useTemplateRef('list')
 const { tree, toggle, pending, failed, retry, refresh } = useAccountTree()
@@ -53,7 +54,10 @@ const findingParent = ref(false)
 const parentError = ref('')
 
 // نعرض الحسابات الظاهرة ونبحث في الخادم عن أي أب لم يُحمّل فرعه بعد.
-watch([() => form.formOpen, parentSearch], ([open, text], _, onCleanup) => {
+watch([
+  () => form.formOpen && hasPermission('عرض شجرة الحسابات') && hasPermission('إدارة شجرة الحسابات'),
+  parentSearch,
+], ([open, text], _, onCleanup) => {
   findingParent.value = false
   parentError.value = ''
   if (!open) {
@@ -118,8 +122,9 @@ const columns: Column[] = [
 
 <template>
   <section>
-    <AppHeader title="شجرة الحسابات" type="حساب" @add="form.insert()" />
+    <AppHeader title="شجرة الحسابات" type="حساب" :can-add="hasPermission('إدارة شجرة الحسابات')" @add="form.insert()" />
     <EntityForm
+      v-if="hasPermission('إدارة شجرة الحسابات')"
       v-model="form.formOpen"
       :mode="form.mode"
       type="حساب"
@@ -127,9 +132,20 @@ const columns: Column[] = [
       :data="form.data"
       @saved="saved"
     >
-      <v-text-field class="half" v-model="form.data.accountCode" label="رمز الحساب" :rules="rules.accountCode" />
-      <v-text-field class="half" v-model="form.data.accountName" label="اسم الحساب" :rules="rules.accountName" />
+      <v-text-field
+        class="half"
+        v-model="form.data.accountCode"
+        label="رمز الحساب"
+        :rules="accountRules.accountCode"
+      />
+      <v-text-field
+        class="half"
+        v-model="form.data.accountName"
+        label="اسم الحساب"
+        :rules="accountRules.accountName"
+      />
       <v-autocomplete
+        v-if="hasPermission('عرض شجرة الحسابات')"
         class="half"
         v-model="form.data.parentGuid"
         v-model:search="parentSearch"
@@ -142,12 +158,13 @@ const columns: Column[] = [
         hide-selected
         label="الحساب الأب"
         clearable
-        :rules="rules.parentGuid"
+        :rules="accountRules.parentGuid"
       />
       <v-checkbox class="half" v-model="form.data.isActive" label="فعّال" hide-details />
-      <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="rules.notes" />
+      <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="accountRules.notes" />
     </EntityForm>
     <DeleteEntity
+      v-if="hasPermission('إدارة شجرة الحسابات')"
       v-model="form.deleteOpen"
       type="حساب"
       :endpoint="form.endpoint"
@@ -156,6 +173,7 @@ const columns: Column[] = [
     />
     <EntityFilters search-label="رمز الحساب أو اسمه" :filters="filters" @apply="query = $event" />
     <EntityList
+      :can-manage="hasPermission('إدارة شجرة الحسابات')"
       ref="list"
       endpoint="/api/accounts/GetPaged"
       :columns="columns"

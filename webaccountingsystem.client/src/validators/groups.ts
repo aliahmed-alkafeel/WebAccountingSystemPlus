@@ -1,21 +1,6 @@
-import { groupRoleRules } from './groupRoles'
-import { pagedFilterRules, payloadRules, type Rules } from './shared'
+import type { RuleGroup } from './aliases'
 
 export const groupRules = {
-  ...payloadRules,
-  groupName: [['$required', 'اسم المجموعة مطلوب.']],
-  groupRoles: [
-    ['$collection', {
-      rules: groupRoleRules,
-      itemMessage: 'بيانات أدوار المجموعة مطلوبة لكل عنصر.',
-    }, 'قائمة أدوار المجموعة مطلوبة.'],
-  ],
-} satisfies Rules
-
-export const createGroupRules = groupRules
-
-export const updateGroupRules = {
-  ...groupRules,
-} satisfies Rules
-
-export const groupFilterRules = pagedFilterRules
+  groupName: ['$required', ['$pattern', /\S/]],
+  notes: [['$maxLength', 500]],
+} satisfies RuleGroup

@@ -1,22 +1,8 @@
-import { pagedFilterRules, payloadRules, type Rules } from './shared'
+import type { RuleGroup } from './aliases'
 
-export const accountsTreeRules = {
-  ...payloadRules,
-  accountCode: [
-    ['$required', 'رمز الحساب مطلوب.'],
-    ['$maxLength', 50, 'لا يمكن أن يتجاوز رمز الحساب 50 حرفاً.'],
-  ],
-  accountName: [
-    ['$required', 'اسم الحساب مطلوب.'],
-    ['$maxLength', 200, 'لا يمكن أن يتجاوز اسم الحساب 200 حرفاً.'],
-  ],
-  parentGuid: [['$optionalGuid', 'معرّف الحساب الأب غير صالح.']],
-} satisfies Rules
-
-export const createAccountsTreeRules = accountsTreeRules
-
-export const updateAccountsTreeRules = {
-  ...accountsTreeRules,
-} satisfies Rules
-
-export const accountsTreeFilterRules = pagedFilterRules
+export const accountRules = {
+  accountCode: ['$required', ['$pattern', /\S/], ['$maxLength', 50]],
+  accountName: ['$required', ['$pattern', /\S/], ['$maxLength', 200]],
+  parentGuid: ['$notEmptyGuid'],
+  notes: [['$maxLength', 500]],
+} satisfies RuleGroup

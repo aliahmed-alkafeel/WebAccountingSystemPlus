@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import api from '@/services/api'
-import { isAxiosError } from 'axios'
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
-import { useRoute } from 'vue-router'
 import { useDisplay } from 'vuetify'
 
 export type Row = Record<string, unknown>
@@ -44,6 +42,7 @@ const emit = defineEmits<{
 const props = defineProps<{
   endpoint: string
   columns: Column[]
+  canManage: boolean
   query?: Record<string, string | number | boolean>
   disablePagination?: boolean
   tree?: {
@@ -53,30 +52,31 @@ const props = defineProps<{
   rowProps?: (context: { item: Row }) => { class?: string }
 }>()
 
-const route = useRoute()
 const { mobile, mdAndDown, lgAndDown } = useDisplay()
 const actionsWidth = computed(() => {
+  if (!props.canManage) return 0
   if (mobile.value) return 90
   if (mdAndDown.value) return 100
   if (lgAndDown.value) return 110
   return 130
 })
 
-const headers = computed(() => [
-  ...props.columns.map(column => ({
+const headers = computed(() => {
+  const columns = props.columns.map(column => ({
     ...column,
     width: column.width !== undefined
       ? `calc(${column.width}% - ${actionsWidth.value * column.width / 100}px)`
       : undefined,
-  })),
-  {
+  }))
+  if (!props.canManage) return columns
+  return [...columns, {
     key: 'actions',
     title: 'الإجراءات',
     sortable: false,
     width: `${actionsWidth.value}px`,
     align: 'center' as const,
-  },
-])
+  }]
+})
 
 const hasColumnWidths = computed(() =>
   headers.value.some(header => header.width !== undefined),
@@ -88,7 +88,6 @@ const page = ref(1)
 const itemsPerPage = ref(props.disablePagination ? -1 : 10)
 const loading = ref(true)
 const error = ref('')
-const needsLogin = ref(false)
 
 let request: AbortController | undefined
 let lastOptions: TableOptions = { page: 1, itemsPerPage: itemsPerPage.value, sortBy: [] }
@@ -113,7 +112,6 @@ async function loadItems(options: TableOptions) {
 
   loading.value = true
   error.value = ''
-  needsLogin.value = false
 
   try {
     const sort = options.sortBy[0]
@@ -156,15 +154,9 @@ async function loadItems(options: TableOptions) {
 
     serverItems.value = page.items
     totalItems.value = page.totalCount
-  } catch (cause) {
+  } catch {
     if (controller.signal.aborted) return
-
-    needsLogin.value =
-      isAxiosError(cause) && cause.response?.status === 401
-
-    error.value = needsLogin.value
-      ? 'سجّل الدخول لعرض هذه البيانات.'
-      : 'تعذّر تحميل البيانات.'
+    error.value = 'تعذّر تحميل البيانات.'
   } finally {
     if (!controller.signal.aborted) loading.value = false
   }
@@ -179,15 +171,6 @@ onUnmounted(() => request?.abort())
   <div>
     <v-alert v-if="error" type="error" variant="tonal">
       {{ error }}
-
-      <template v-if="needsLogin" #append>
-        <v-btn
-          :to="{ name: 'login', query: { returnTo: String(route.name) } }"
-          variant="text"
-        >
-          تسجيل الدخول
-        </v-btn>
-      </template>
     </v-alert>
 
     <v-card v-show="!error" class="entity-table-card" variant="outlined">
@@ -213,26 +196,26 @@ onUnmounted(() => request?.abort())
         <template v-for="name in Object.keys($slots)" v-slot:[name]="slotProps">
           <slot :name="name" v-bind="slotProps" />
         </template>
-<template #item.actions="{ item }">
-  <div class="d-flex justify-center ga-2">
-    <v-btn
-      icon="mdi-pencil-outline"
-      color="primary"
-      variant="text"
-      size="small"
-      title="تعديل"
-      @click.stop="emit('edit', item)" />
+        <template v-if="canManage" #[`item.actions`]="{ item }">
+          <div class="d-flex justify-center ga-2">
+            <v-btn
+              icon="mdi-pencil-outline"
+              color="primary"
+              variant="text"
+              size="small"
+              title="تعديل"
+              @click.stop="emit('edit', item)" />
 
-    <v-btn
-      icon="mdi-delete-outline"
-      color="error"
-      variant="text"
-      size="small"
-      title="حذف"
-      @click.stop="emit('delete', item)"
-    />
-  </div>
-</template>
+            <v-btn
+              icon="mdi-delete-outline"
+              color="error"
+              variant="text"
+              size="small"
+              title="حذف"
+              @click.stop="emit('delete', item)"
+            />
+          </div>
+        </template>
       </v-data-table-server>
     </v-card>
   </div>

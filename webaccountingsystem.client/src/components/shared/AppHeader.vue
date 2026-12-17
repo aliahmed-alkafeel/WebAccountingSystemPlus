@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ title: string; type?: string }>()
+defineProps<{ title: string; type?: string; canAdd?: boolean }>()
 const emit = defineEmits<{ add: [] }>()
 </script>
 
@@ -8,13 +8,12 @@ const emit = defineEmits<{ add: [] }>()
     <h1 class="text-h5">{{ title }}</h1>
     <slot>
       <v-btn
-        v-if="type"
+        v-if="type && canAdd"
         class="insert-button"
         color="primary"
         variant="flat"
         prepend-icon="mdi-plus"
-        @click="emit('add')"
-      >
+        @click="emit('add')">
         إضافة {{ type }}
       </v-btn>
     </slot>

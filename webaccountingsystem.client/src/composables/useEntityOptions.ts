@@ -1,7 +1,8 @@
-import { shallowReactive } from 'vue'
+import { shallowReactive, watch } from 'vue'
 import api from '@/services/api'
+import { hasPermission } from '@/services/permissionService'
 
-export function useEntityOptions<T extends { id: string } = { id: string }>(endpoint: string) {
+export function useEntityOptions<T extends { id: string } = { id: string }>(endpoint: string, permission: string) {
   const options = shallowReactive({
     items: [] as T[],
     itemValue: 'id',
@@ -9,11 +10,22 @@ export function useEntityOptions<T extends { id: string } = { id: string }>(endp
     errorMessages: '',
   })
 
+  function denyAccess() {
+    options.items = []
+    options.errorMessages = 'ليست لديك صلاحية عرض هذه الخيارات.'
+  }
+
+  watch(() => hasPermission(permission), allowed => {
+    if (!allowed) denyAccess()
+  })
+
   async function load() {
+    if (!hasPermission(permission)) return denyAccess()
     options.loading = true
     options.errorMessages = ''
     try {
-      options.items = (await api.get<T[]>(endpoint)).data
+      const { data } = await api.get<T[]>(endpoint)
+      options.items = data
     } catch {
       options.items = []
       options.errorMessages = 'تعذّر تحميل الخيارات.'

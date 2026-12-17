@@ -4,10 +4,9 @@
       v-model="page"
       :length="160"
       :total-visible="6"
-
       next-icon="mdi-menu-right"
-      prev-icon="mdi-menu-left"
-    ></v-pagination>
+      prev-icon="mdi-menu-left">
+    </v-pagination>
   </div>
 </template>
 

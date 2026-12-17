@@ -1,9 +1,6 @@
-import type { Rules } from './shared'
+import type { RuleGroup } from './aliases'
 
 export const loginRules = {
-  userName: [
-    ['$required', 'اسم المستخدم مطلوب.'],
-    ['$maxLength', 256, 'لا يمكن أن يتجاوز اسم المستخدم 256 حرفاً.'],
-  ],
-  password: [['$required', 'كلمة المرور مطلوبة.']],
-} satisfies Rules
+  username: ['$required', ['$maxLength', 256]],
+  password: ['$required', ['$pattern', /\S/, 'كلمة المرور مطلوبة.']],
+} satisfies RuleGroup

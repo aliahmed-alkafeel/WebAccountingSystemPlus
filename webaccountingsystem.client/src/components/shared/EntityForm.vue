@@ -27,7 +27,7 @@ const saving = ref(false)
 
 watch(open, active => {
   if (active) emit('open')
-}, { immediate: true })
+})
 
 async function save(event: SubmitEventPromise) {
   if (saving.value) return
@@ -63,8 +63,7 @@ async function save(event: SubmitEventPromise) {
             color="secondary"
             size="small"
             :disabled="saving"
-            @click="open = false"
-          />
+            @click="open = false" />
         </header>
 
         <v-card-text class="insert-fields">

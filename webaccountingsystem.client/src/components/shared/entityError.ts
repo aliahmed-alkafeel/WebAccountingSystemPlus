@@ -5,8 +5,9 @@ export function entityError(cause: unknown, fallback: string) {
   const { data, status } = cause.response ?? {}
   if (status === 403) return 'ليست لديك صلاحية تنفيذ هذه العملية.'
   if (status === 404) return 'السجل المطلوب غير موجود.'
+  if (status === 500) return fallback
 
   const messages = Object.values(data?.errors ?? {}).flat().join(' ')
   const message = messages || data?.message || data?.Message
-  return typeof message === 'string' && /[\u0600-\u06ff]/.test(message) ? message : fallback
+  return message 
 }

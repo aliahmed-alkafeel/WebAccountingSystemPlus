@@ -1,17 +1,6 @@
-import { pagedFilterRules, payloadRules, type Rules } from './shared'
+import type { RuleGroup } from './aliases'
 
 export const categoryRules = {
-  ...payloadRules,
-  name: [
-    ['$required', 'اسم التصنيف مطلوب.'],
-    ['$maxLength', 200, 'لا يمكن أن يتجاوز اسم التصنيف 200 حرفاً.'],
-  ],
-} satisfies Rules
-
-export const createCategoryRules = categoryRules
-
-export const updateCategoryRules = {
-  ...categoryRules,
-} satisfies Rules
-
-export const categoryFilterRules = pagedFilterRules
+  name: ['$required', ['$pattern', /\S/], ['$maxLength', 200]],
+  notes: [['$maxLength', 500]],
+} satisfies RuleGroup

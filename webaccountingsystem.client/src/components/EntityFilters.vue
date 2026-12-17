@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import type { SubmitEventPromise } from 'vuetify'
+import type { VTextField } from 'vuetify/components'
 import EntitySearch from './EntitySearch.vue'
+import { filterRules } from '@/validators/filters'
 
 export type ListFilter = {
   key: string
@@ -8,6 +11,7 @@ export type ListFilter = {
   type?: 'text' | 'number' | 'date' | 'boolean'
   trueLabel?: string
   falseLabel?: string
+  rules?: VTextField['$props']['rules']
 }
 
 export type ListQuery = Record<string, string | number | boolean>
@@ -21,7 +25,9 @@ const emit = defineEmits<{ apply: [query: ListQuery] }>()
 const search = ref<string | null>(null)
 const filterValues = ref<Record<string, string | number | boolean | null>>({})
 
-function applyFilters() {
+async function applyFilters(event: SubmitEventPromise) {
+  if (!(await event).valid) return
+
   const query: ListQuery = {}
   const searchValue = search.value?.trim()
   if (props.searchLabel && searchValue) query.search = searchValue
@@ -31,7 +37,6 @@ function applyFilters() {
     const value = typeof input === 'string' ? input.trim() : input
     if (value != null && value !== '') query[key] = value
   }
-
   emit('apply', query)
 }
 
@@ -43,7 +48,7 @@ function clearFilters() {
 </script>
 
 <template>
-  <form v-if="searchLabel || filters.length" class="entity-filters mb-4" @submit.prevent="applyFilters">
+  <v-form v-if="searchLabel || filters.length" class="entity-filters mb-4" @submit.prevent="applyFilters">
     <v-row align="center" density="comfortable">
       <v-col v-if="searchLabel" cols="12" sm="6" md="3">
         <EntitySearch v-model="search" :label="searchLabel" />
@@ -69,11 +74,17 @@ function clearFilters() {
           :label="filter.label"
           color="primary"
           :type="filter.type ?? 'text'"
+          :validation-value="filterValues[filter.key] ?? ''"
+          :rules="filter.key === 'toDate'
+            ? filterRules.toDate(filterValues.fromDate)
+            : filter.key === 'maxPrice'
+              ? filterRules.maxPrice(filterValues.minPrice)
+              : filter.rules"
           :step="filter.type === 'number' ? 'any' : undefined"
           density="compact"
           variant="outlined"
           clearable
-          hide-details
+          hide-details="auto"
         />
       </v-col>
       <v-col cols="12" md="auto" class="d-flex flex-wrap ga-2">
@@ -83,7 +94,7 @@ function clearFilters() {
         <v-btn type="submit" color="primary" rounded="lg" variant="flat">بحث</v-btn>
       </v-col>
     </v-row>
-  </form>
+  </v-form>
 </template>
 
 <style scoped>

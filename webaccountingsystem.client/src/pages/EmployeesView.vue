@@ -4,15 +4,16 @@ import AppHeader from '../components/shared/AppHeader.vue'
 import EntityForm from '../components/shared/EntityForm.vue'
 import DeleteEntity from '../components/shared/DeleteEntity.vue'
 import { useEntityForm } from '@/composables/useEntityForm'
+import { hasPermission } from '@/services/permissionService'
 import { useEntityOptions } from '@/composables/useEntityOptions'
 import { useDate } from 'vuetify'
-import { createEmployeeRules as rules } from '@/validators/employees'
 import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
 import EntityList, { type Column, type Row } from '../components/EntityList.vue'
 import { formatDate } from '../components/entityListFormat'
+import { employeeRules } from '@/validators/employees'
 
 const list = useTemplateRef('list')
-const groups = useEntityOptions('/api/groups')
+const groups = useEntityOptions('/api/groups', 'عرض المجموعات')
 const dates = useDate()
 const form = reactive(useEntityForm('/api/employees', () => ({
   firstName: '',
@@ -74,8 +75,9 @@ const columns: Column[] = [
 
 <template>
   <section>
-    <AppHeader title="الموظفون" type="موظف" @add="form.insert()" />
+    <AppHeader title="الموظفون" type="موظف" :can-add="hasPermission('إدارة الموظفين')" @add="form.insert()" />
     <EntityForm
+      v-if="hasPermission('إدارة الموظفين')"
       v-model="form.formOpen"
       :mode="form.mode"
       type="موظف"
@@ -84,43 +86,71 @@ const columns: Column[] = [
       @open="groups.load"
       @saved="list?.reload()"
     >
-      <v-text-field class="half" v-model="form.data.firstName" label="الاسم الأول" :rules="rules.firstName" />
-      <v-text-field class="half" v-model="form.data.lastName" label="اسم العائلة" :rules="rules.lastName" />
+      <v-text-field
+        class="half"
+        v-model="form.data.firstName"
+        label="الاسم الأول"
+        :rules="employeeRules.firstName"
+      />
+      <v-text-field
+        class="half"
+        v-model="form.data.lastName"
+        label="اسم العائلة"
+        :rules="employeeRules.lastName"
+      />
       <v-autocomplete
         v-model="form.data.groupGuid"
         v-bind="groups.options"
         item-title="groupName"
         label="المجموعة"
-        :rules="rules.groupGuid"
+        :rules="employeeRules.groupGuid"
       />
-      <v-text-field class="half" v-model="form.data.userName" label="اسم المستخدم" :rules="rules.userName" />
+      <v-text-field
+        class="half"
+        v-model="form.data.userName"
+        label="اسم المستخدم"
+        :rules="employeeRules.userName"
+      />
       <v-text-field
         class="half"
         v-model="form.data.password"
         :label="form.mode === 'edit' ? 'كلمة مرور جديدة (اختياري)' : 'كلمة المرور'"
         type="password"
         autocomplete="new-password"
-        :rules="form.mode === 'edit' && !form.data.password ? [] : rules.password"
+        :rules="employeeRules.password(form.mode, form.data.password)"
       />
-      <v-text-field class="half" v-model="form.data.email" label="البريد الإلكتروني" type="email" :rules="rules.email" />
-      <v-text-field class="half" v-model="form.data.phoneNumber" label="رقم الهاتف" type="tel" :rules="rules.phoneNumber" />
+      <v-text-field
+        class="half"
+        v-model="form.data.email"
+        label="البريد الإلكتروني"
+        type="email"
+        :rules="employeeRules.email"
+      />
+      <v-text-field
+        class="half"
+        v-model="form.data.phoneNumber"
+        label="رقم الهاتف"
+        type="tel"
+        :rules="employeeRules.phoneNumber"
+      />
       <v-text-field
         class="half"
         v-model="form.data.employeeStartingDate"
         label="تاريخ المباشرة"
         type="date"
-        :rules="rules.employeeStartingDate"
+        :rules="employeeRules.employeeStartingDate"
       />
       <v-text-field
         class="half"
         v-model="form.data.employeeEndingDate"
         label="تاريخ انتهاء الخدمة"
         type="date"
-        :rules="rules.employeeEndingDate(form.data)"
+        :rules="employeeRules.employeeEndingDate(form.data.employeeStartingDate)"
       />
-      <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="rules.notes" />
+      <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="employeeRules.notes" />
     </EntityForm>
     <DeleteEntity
+      v-if="hasPermission('إدارة الموظفين')"
       v-model="form.deleteOpen"
       type="موظف"
       :endpoint="form.endpoint"
@@ -129,6 +159,7 @@ const columns: Column[] = [
     />
     <EntityFilters search-label="اسم الموظف أو اسم المستخدم" :filters="filters" @apply="query = $event" />
     <EntityList
+      :can-manage="hasPermission('إدارة الموظفين')"
       ref="list" endpoint="/api/employees/GetPaged" :columns="columns" :query="query"
       @edit="editEmployee"
       @delete="row => form.confirmDelete(row.id, row.userName)"

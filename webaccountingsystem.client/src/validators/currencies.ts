@@ -1,28 +1,8 @@
-import { pagedFilterRules, payloadRules, type Rules } from './shared'
+import type { RuleGroup } from './aliases'
 
 export const currencyRules = {
-  ...payloadRules,
-  currencyName: [
-    ['$required', 'اسم العملة مطلوب.'],
-    ['$maxLength', 50, 'لا يمكن أن يتجاوز اسم العملة 50 حرفاً.'],
-  ],
-  currencySymbol: [
-    ['$required', 'رمز العملة مطلوب.'],
-    ['$maxLength', 10, 'لا يمكن أن يتجاوز رمز العملة 10 أحرف.'],
-  ],
-  currencyEqual: [
-    ['$positive', 'يجب أن يكون معامل تحويل العملة أكبر من صفر.'],
-    ['$decimal', [12, 6], 'يجب ألا يتجاوز معامل تحويل العملة 12 رقماً قبل الفاصلة و6 أرقام بعدها.'],
-  ],
-} satisfies Rules
-
-export const createCurrencyRules = {
-  ...currencyRules,
-  currencyEqual: (form) => form.isMain === true ? [] : currencyRules.currencyEqual,
-} satisfies Rules
-
-export const updateCurrencyRules = {
-  ...createCurrencyRules,
-} satisfies Rules
-
-export const currencyFilterRules = pagedFilterRules
+  currencyName: ['$required', ['$pattern', /\S/], ['$maxLength', 50]],
+  currencySymbol: ['$required', ['$pattern', /\S/], ['$maxLength', 10]],
+  currencyEqual: (isMain: boolean) => isMain ? [] : ['$required', '$number', '$positive'],
+  notes: [['$maxLength', 500]],
+} satisfies RuleGroup

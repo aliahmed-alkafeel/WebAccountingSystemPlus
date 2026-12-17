@@ -4,26 +4,27 @@ import AppHeader from '../components/shared/AppHeader.vue'
 import EntityForm from '../components/shared/EntityForm.vue'
 import DeleteEntity from '../components/shared/DeleteEntity.vue'
 import { useEntityForm } from '@/composables/useEntityForm'
+import { hasPermission } from '@/services/permissionService'
 import { useEntityOptions } from '@/composables/useEntityOptions'
 import api from '@/services/api'
 import { toast } from 'vue3-toastify'
 import { useDate } from 'vuetify'
-import { createBillRules as rules } from '@/validators/bills'
-import { billItemRules } from '@/validators/billItems'
 import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
 import EntityList, { type Column, type Row } from '../components/EntityList.vue'
 import { formatDate } from '../components/entityListFormat'
+import { billRules, billItemRules } from '@/validators/bills'
+import { filterRules } from '@/validators/filters'
 
 const list = useTemplateRef('list')
-const accounts = useEntityOptions('/api/accounts')
-const currencies = useEntityOptions<{ id: string; currencyEqual: number }>('/api/currencies')
+const accounts = useEntityOptions('/api/accounts', 'عرض شجرة الحسابات')
+const currencies = useEntityOptions<{ id: string; currencyEqual: number }>('/api/currencies', 'عرض العملات')
 const items = useEntityOptions<{
   id: string
   name: string
   barcode: string
   price: number
   isActive: boolean
-}>('/api/items')
+}>('/api/items', 'عرض الأصناف')
 const barcode = ref('')
 const dates = useDate()
 
@@ -114,7 +115,7 @@ function scanBarcode() {
 
 const query = ref<ListQuery>({})
 const filters: ListFilter[] = [
-  { key: 'billType', label: 'نوع الفاتورة' },
+  { key: 'billType', label: 'نوع الفاتورة', rules: filterRules.billType },
   { key: 'fromDate', label: 'من تاريخ', type: 'date' },
   { key: 'toDate', label: 'إلى تاريخ', type: 'date' },
 ]
@@ -134,7 +135,7 @@ const columns: Column[] = [
 <template>
   <section>
     <AppHeader title="الفواتير">
-      <div class="d-flex flex-wrap ga-2">
+      <div v-if="hasPermission('إدارة الفواتير')" class="d-flex flex-wrap ga-2">
         <v-btn
           v-for="type in billTypes"
           :key="type"
@@ -149,6 +150,7 @@ const columns: Column[] = [
       </div>
     </AppHeader>
     <EntityForm
+      v-if="hasPermission('إدارة الفواتير')"
       v-model="form.formOpen"
       :mode="form.mode"
       :type="`فاتورة ${form.data.billType}`"
@@ -157,14 +159,27 @@ const columns: Column[] = [
       @open="barcode = ''; accounts.load(); currencies.load(); items.load()"
       @saved="list?.reload()"
     >
-      <v-select v-if="form.mode === 'edit'" class="half" v-model="form.data.billType" :items="billTypes" label="نوع الفاتورة" :rules="rules.billType" />
-      <v-text-field :class="{ half: form.mode === 'edit' }" v-model="form.data.date" type="date" label="التاريخ" :rules="rules.date" />
+      <v-select
+        v-if="form.mode === 'edit'"
+        class="half"
+        v-model="form.data.billType"
+        :items="billTypes"
+        label="نوع الفاتورة"
+        :rules="billRules.billType"
+      />
+      <v-text-field
+        :class="{ half: form.mode === 'edit' }"
+        v-model="form.data.date"
+        type="date"
+        label="التاريخ"
+        :rules="billRules.date"
+      />
       <v-autocomplete
         v-model="form.data.accountTreeGuid"
         v-bind="accounts.options"
         item-title="accountName"
         label="الحساب"
-        :rules="rules.accountTreeGuid"
+        :rules="billRules.accountTreeGuid"
       />
       <v-autocomplete
         class="half"
@@ -172,10 +187,16 @@ const columns: Column[] = [
         v-bind="currencies.options"
         item-title="currencyName"
         label="العملة"
-        :rules="rules.currencyGuid"
+        :rules="billRules.currencyGuid"
         @update:model-value="selectCurrency"
       />
-      <v-text-field class="half" :model-value="form.data.currencyEqualValue" label="سعر الصرف" readonly />
+      <v-text-field
+        class="half"
+        :model-value="form.data.currencyEqualValue"
+        label="سعر الصرف"
+        readonly
+        :rules="billRules.currencyEqualValue"
+      />
       <v-text-field
         v-model="barcode"
         label="باركود المادة"
@@ -209,16 +230,30 @@ const columns: Column[] = [
           :rules="billItemRules.itemGuid"
           @update:model-value="selectItem(line, $event)"
         />
-        <v-text-field class="half" v-model.number="line.qty" type="number" label="الكمية" :rules="billItemRules.qty" />
-        <v-text-field class="half" v-model.number="line.price" type="number" step="0.01" label="السعر" :rules="billItemRules.price" />
+        <v-text-field
+          class="half"
+          v-model.number="line.qty"
+          type="number"
+          label="الكمية"
+          :rules="billItemRules.qty"
+        />
+        <v-text-field
+          class="half"
+          v-model.number="line.price"
+          type="number"
+          step="0.01"
+          label="السعر"
+          :rules="billItemRules.price"
+        />
         <v-text-field v-model="line.notes" label="ملاحظات البند" :rules="billItemRules.notes" />
       </template>
       <v-btn type="button" color="primary" variant="text" @click="form.data.billItems.push(newLine())">
         إضافة بند
       </v-btn>
-      <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="rules.notes" />
+      <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="billRules.notes" />
     </EntityForm>
     <DeleteEntity
+      v-if="hasPermission('إدارة الفواتير')"
       v-model="form.deleteOpen"
       type="فاتورة"
       :endpoint="form.endpoint"
@@ -227,6 +262,7 @@ const columns: Column[] = [
     />
     <EntityFilters search-label="رقم الفاتورة أو اسم الحساب" :filters="filters" @apply="query = $event" />
     <EntityList
+      :can-manage="hasPermission('إدارة الفواتير')"
       ref="list" endpoint="/api/bills/GetPaged" :columns="columns" :query="query"
       @edit="editBill"
       @delete="row => form.confirmDelete(row.id, row.billNumber)"
