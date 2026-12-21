@@ -4,7 +4,7 @@ import {
 } from 'vue'
 
 import api from '@/services/api'
-import type { ListParams, Row } from '@/components/EntityList.vue'
+import type { ListParams, PagedResponse, Row } from '@/components/EntityList.vue'
 
 type Account = Row & {
   id: string
@@ -32,14 +32,12 @@ export function useAccountTree() {
   let params: ListParams = {}
 
   async function fetchRows(signal: AbortSignal, parentGuid?: string) {
-    const { data } = await api.get<{
-      items: { items: Account[] }
-    }>(endpoint, {
+    const { data } = await api.get<PagedResponse<Account>>(endpoint, {
       signal,
       params: { ...params, tree: true, parentGuid },
     })
 
-    return data.items.items
+    return data.items
   }
 
   function cancelBranches() {

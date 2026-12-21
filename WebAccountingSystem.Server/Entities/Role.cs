@@ -17,11 +17,11 @@ namespace AccountingSystem.Entities
         public const string AccessVoucher = "عرض السندات";
         public const string ManageVoucher = "إدارة السندات";
 
-        public const string AccessCategories = "عرض الفئات";
-        public const string ManageCategories = "إدارة الفئات";
+        public const string AccessCategories = "عرض الأصناف";
+        public const string ManageCategories = "إدارة الأصناف";
 
-        public const string AccessItems = "عرض الأصناف";
-        public const string ManageItems = "إدارة الأصناف";
+        public const string AccessItems = "عرض المواد";
+        public const string ManageItems = "إدارة المواد";
 
         public const string AccessAccountsTree = "عرض شجرة الحسابات";
         public const string ManageAccountsTree = "إدارة شجرة الحسابات";

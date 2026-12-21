@@ -11,17 +11,15 @@ namespace WebAccountingSystem.Server.Extensions
             int page,
             int pageSize,
             CancellationToken cancellationToken = default) =>
-            CreatePageAsync(query, page, pageSize, items => items, cancellationToken);
+            CreatePageAsync(query, page, pageSize, items => items, new PaginatedListDto<T>(), cancellationToken);
 
-        public static async Task<PagedResultDto<TDto, TFilter>> ToPagedResultAsync<TEntity, TDto, TFilter>(
+        public static Task<PagedResultDto<TDto, TFilter>> ToPagedResultAsync<TEntity, TDto, TFilter>(
             this IOrderedQueryable<TEntity> query,
             TFilter filter,
             Expression<Func<TEntity, TDto>> selector)
-            where TFilter : PagedFilterDto
-        {
-            var page = await query.ToPagedListAsync(filter.Page, filter.PageSize, selector, filter.CancellationToken);
-            return new PagedResultDto<TDto, TFilter> { Items = page, Filter = filter };
-        }
+            where TFilter : PagedFilterDto =>
+            CreatePageAsync(query, filter.Page, filter.PageSize, items => items.Select(selector),
+                new PagedResultDto<TDto, TFilter> { Filter = filter }, filter.CancellationToken);
 
         public static Task<PaginatedListDto<TDto>> ToPagedListAsync<TEntity, TDto>(
             this IOrderedQueryable<TEntity> query,
@@ -29,14 +27,17 @@ namespace WebAccountingSystem.Server.Extensions
             int pageSize,
             Expression<Func<TEntity, TDto>> selector,
             CancellationToken cancellationToken = default) =>
-            CreatePageAsync(query, page, pageSize, items => items.Select(selector), cancellationToken);
+            CreatePageAsync(query, page, pageSize, items => items.Select(selector),
+                new PaginatedListDto<TDto>(), cancellationToken);
 
-        private static async Task<PaginatedListDto<TDto>> CreatePageAsync<TEntity, TDto>(
+        private static async Task<TPage> CreatePageAsync<TEntity, TDto, TPage>(
             IOrderedQueryable<TEntity> query,
             int page,
             int pageSize,
             Func<IQueryable<TEntity>, IQueryable<TDto>> project,
-            CancellationToken cancellationToken = default)
+            TPage result,
+            CancellationToken cancellationToken)
+            where TPage : PaginatedListDto<TDto>
         {
             page = Math.Max(1, page);
             pageSize = pageSize < 1 ? 10 : Math.Min(pageSize, 1000);
@@ -44,18 +45,14 @@ namespace WebAccountingSystem.Server.Extensions
             var totalCount = await query.CountAsync(cancellationToken);
             var offset = (long)(page - 1) * pageSize;
 
-            var items = offset >= totalCount
+            result.Items = offset >= totalCount
                 ? new List<TDto>()
                 : await project(query.Skip((int)offset).Take(pageSize)).ToListAsync(cancellationToken);
-
-            return new PaginatedListDto<TDto>
-            {
-                Items = items,
-                CurrentPage = page,
-                PageSize = pageSize,
-                TotalCount = totalCount,
-                TotalPages = (int)Math.Ceiling(totalCount / (double)pageSize)
-            };
+            result.CurrentPage = page;
+            result.PageSize = pageSize;
+            result.TotalCount = totalCount;
+            result.TotalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+            return result;
         }
     }
 }

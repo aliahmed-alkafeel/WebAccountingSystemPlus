@@ -79,16 +79,16 @@ namespace RestaurantManagement.Areas.Dashboard.Services
                 Notes = model.Notes
             };
 
+            await _unitOfWork.Repository<Group>().AddAsync(group, cancellationToken);
+
             foreach (var role in roles)
             {
-                group.GroupRoles.Add(new GroupRole
+                await _unitOfWork.Repository<GroupRole>().AddAsync(new GroupRole
                 {
                     GroupGuid = group.Id,
                     RoleGuid = role.Id
-                });
+                }, cancellationToken);
             }
-
-            await _unitOfWork.Repository<Group>().AddAsync(group, cancellationToken);
 
             var created = await _unitOfWork.SaveChangesAsync(cancellationToken) > 0;
 
@@ -182,6 +182,7 @@ namespace RestaurantManagement.Areas.Dashboard.Services
             return ordered.ThenBy(group => group.Id).ToPagedResultAsync(filter, group => new GroupDto
             {
                 Id = group.Id,
+                CreatedUserId = group.CreatedById ?? Guid.Empty,
                 GroupName = group.GroupName,
                 Notes = group.Notes,
                 GroupRoles = group.GroupRoles
@@ -190,7 +191,13 @@ namespace RestaurantManagement.Areas.Dashboard.Services
                     .Select(link => new GroupRoleDto
                     {
                         Id = link.Id,
-                        Role = new RoleDto { Id = link.Role.Id, RoleName = link.Role.RoleName }
+                        CreatedUserId = link.CreatedById ?? Guid.Empty,
+                        Role = new RoleDto
+                        {
+                            Id = link.Role.Id,
+                            CreatedUserId = link.Role.CreatedById ?? Guid.Empty,
+                            RoleName = link.Role.RoleName
+                        }
                     })
                     .ToList()
             });
@@ -224,6 +231,7 @@ namespace RestaurantManagement.Areas.Dashboard.Services
                 .Select(r => new RoleDto
                 {
                     Id = r.Id,
+                    CreatedUserId = r.CreatedById ?? Guid.Empty,
                     RoleName = r.RoleName,
                     Notes = r.Notes
                 })
@@ -367,11 +375,13 @@ namespace RestaurantManagement.Areas.Dashboard.Services
                 .Select(gr => new GroupRoleDto
                 {
                     Id = gr.Id,
+                    CreatedUserId = gr.CreatedById ?? Guid.Empty,
                     GroupGuid = gr.GroupGuid,
                     RoleGuid = gr.RoleGuid,
                     Role = gr.Role == null ? null : new RoleDto
                     {
                         Id = gr.Role.Id,
+                        CreatedUserId = gr.Role.CreatedById ?? Guid.Empty,
                         RoleName = gr.Role.RoleName
                     }
                 })
@@ -380,6 +390,7 @@ namespace RestaurantManagement.Areas.Dashboard.Services
             return new GroupDto
             {
                 Id = group.Id,
+                CreatedUserId = group.CreatedById ?? Guid.Empty,
                 GroupName = group.GroupName,
                 Notes = group.Notes,
                 GroupRoles = groupRoles

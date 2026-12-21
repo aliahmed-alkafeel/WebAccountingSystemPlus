@@ -1,88 +1,117 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { toast } from 'vue3-toastify'
-import { entityError } from '../shared/entityError'
-import type { SubmitEventPromise } from 'vuetify'
-import api from '@/services/api'
-
+import { useEntityOptions } from '@/composables/useEntityOptions'
+const groups = new Map<string, ProductGroup>()
 const open = defineModel<boolean>({ required: true })
+
+type BillData = {
+  accountTreeGuid: string | null
+  currencyGuid: string | null
+  currencyEqualValue: number
+  date: string
+  notes: string
+}
+
+type Product = {
+  id: string
+  name: string
+  barcode: string
+  price: number
+  isActive: boolean
+  stockQuantity?: number
+  category: {
+    id: string
+    name: string
+  } | null
+}
+
+type ProductGroup = {
+  id: string
+  name: string
+  items: Product[]
+}
 
 const props = defineProps<{
   mode: 'insert' | 'edit'
   type: string
   title?: string
   endpoint: string
-  data: object
+  data: BillData
 }>()
 
-const emit = defineEmits<{
-  open: []
-  saved: []
-}>()
+const emit = defineEmits<{ open: []; saved: [] }>()
 
 const field = {
   color: 'primary',
   density: 'comfortable',
   variant: 'outlined',
-  hideDetails: 'auto'
+  hideDetails: 'auto',
 }
 
 const defaults = {
   VTextField: field,
-  VTextarea: field,
   VSelect: field,
   VAutocomplete: field,
-  VCheckbox: {
-    color: 'primary',
-    density: 'compact'
-  },
 }
 
 const saving = ref(false)
 
-watch(open, active => {
-  if (active) emit('open')
-})
+const products = useEntityOptions<Product>(
+  '/api/items',
+  'عرض الأصناف'
+)
+const accounts = useEntityOptions(
+  '/api/accounts',
+  'عرض شجرة الحسابات'
+)
+const currencies = useEntityOptions<{
+  id: string
+  currencyEqual: number
+}>('/api/currencies', 'عرض العملات')
 
-async function save(event: SubmitEventPromise) {
-  if (saving.value) return
-
-  saving.value = true
-
-  try {
-    if (!(await event).valid) return
-
-    if (props.mode === 'edit')
-      await api.put(props.endpoint, props.data)
-    else
-      await api.post(props.endpoint, props.data)
-
-    toast.success(
-      props.mode === 'edit'
-        ? 'تم التعديل بنجاح.'
-        : 'تمت الإضافة بنجاح.'
-    )
-
-    emit('saved')
-  } catch (cause) {
-    toast.error(
-      entityError(cause, 'تعذّر الحفظ. حاول مرة أخرى.')
-    )
-  } finally {
-    saving.value = false
-  }
+function selectCurrency(id: string | null){
+  props.data.currencyEqualValue = currencies.options.items.find(C.id === id)?.currencyEqual ?? 1
 }
+const groupedProducts = computed(() => {
+  const groups = new Map<string, ProductGroup>()
+
+  for (const product of products.options.items) {
+    if (!product.isActive) continue
+
+    const id = product.category?.id ?? 'uncategorized'
+
+    const group: ProductGroup = groups.get(id) ?? {
+      id,
+      name: product.category?.name ?? 'بدون فئة',
+      items: [],
+    }
+
+    group.items.push(product)
+    groups.set(id, group)
+  }
+
+  return Array.from(groups.values())
+})
+watch(open, active => {
+  if (active) {
+    emit('open')
+    accounts.load()
+    currencies.load()
+    products.load()
+  }
+})
 </script>
+
 <template>
-  <v-dialog v-model="open" fullscreen persistent>
-
-    <v-form
-      :disabled="saving"
-      @submit.prevent="save"
-      class="pos-form"
-    >
-
-      <v-card class="insert-card pos-card">
+  <v-dialog
+    v-model="open"
+    width="96vw"
+    max-width="96vw"
+    height="94vh"
+    persistent
+  >
+    <v-form class="h-100" :disabled="saving" @submit.prevent>
+      <v-card class="insert-card h-100">
 
         <!-- عنوان النافذة -->
         <header class="insert-header">
@@ -111,50 +140,131 @@ async function save(event: SubmitEventPromise) {
 
         </header>
 
-        <!-- محتوى نقطة البيع -->
-        <v-card-text class="pos-fields">
+        <v-defaults-provider :defaults="defaults">
 
-          <v-defaults-provider :defaults="defaults">
+          <v-card-text class="pos-content">
 
-            <v-row>
+            <!-- المنتجات والبحث -->
+            <v-card variant="outlined" class="pos-panel">
 
-              <!-- البحث عن المنتجات -->
-              <v-col cols="12" md="5">
+              <v-card-text class="flex-grow-0">
+                <v-text-field
+                  label="البحث بالاسم أو الباركود"
+                  prepend-inner-icon="mdi-magnify"
+                />
+              </v-card-text>
 
-                <v-card variant="outlined" class="pa-4">
-                  البحث عن المنتجات
-                </v-card>
+<v-card-text class="pos-scroll">
 
-              </v-col>
+  <v-progress-linear
+    v-if="products.options.loading"
+    color="primary"
+    indeterminate
+  />
 
-              <!-- سلة المنتجات -->
-              <v-col cols="12" md="7">
+  <div
+    v-for="group in groupedProducts"
+    :key="group.id"
+    class="mb-4"
+  >
 
-                <v-card variant="outlined" class="pa-4">
-                  سلة المنتجات
-                </v-card>
+    <h3 class="mb-3">{{ group.name }}</h3>
 
-              </v-col>
+    <v-row dense>
 
-            </v-row>
+      <v-col
+        v-for="product in group.items"
+        :key="product.id"
+        cols="6"
+        lg="4"
+      >
 
-            <v-divider class="my-4" />
+        <v-card variant="outlined" class="h-100">
 
-            <!-- معلومات الفاتورة -->
-            <v-card variant="outlined" class="pa-4">
-              معلومات الفاتورة
+          <v-card-text>
+            <div class="font-weight-medium">
+              {{ product.name }}
+            </div>
+
+            <div>
+              السعر: {{ product.price }}
+            </div>
+
+            <div class="text-medium-emphasis">
+              المخزون: {{ product.stockQuantity ?? 'غير متاح' }}
+            </div>
+          </v-card-text>
+
+        </v-card>
+
+      </v-col>
+
+    </v-row>
+
+  </div>
+
+</v-card-text>
+
             </v-card>
 
-          </v-defaults-provider>
+            <!-- سلة الفاتورة -->
+            <v-card variant="outlined" class="pos-panel">
 
-        </v-card-text>
+              <v-card-title>سلة الفاتورة</v-card-title>
 
-        <!-- الإجمالي وأزرار التحكم -->
-        <v-card-actions class="insert-actions pos-actions">
+              <v-card-text class="pos-scroll">
+                <!-- المنتجات المضافة إلى السلة -->
+              </v-card-text>
 
-          <span class="text-h5 font-weight-bold text-primary">
-            الإجمالي: 0
-          </span>
+            </v-card>
+
+          </v-card-text>
+
+          <v-divider />
+
+          <!-- معلومات الفاتورة -->
+   <v-card-text class="pos-info">
+
+  <v-autocomplete
+    v-model="data.accountTreeGuid"
+    v-bind="accounts.options"
+    item-title="accountName"
+    label="الحساب المحاسبي"
+  />
+
+  <v-select
+    v-model="data.currencyGuid"
+    v-bind="currencies.options"
+    item-title="currencyName"
+    label="العملة"
+    @update:model-value="selectCurrency"
+  />
+
+  <v-text-field
+    v-model.number="data.currencyEqualValue"
+    label="سعر الصرف"
+    type="number"
+  />
+
+  <v-text-field
+    v-model="data.date"
+    label="التاريخ"
+    type="date"
+  />
+
+  <v-text-field
+    v-model="data.notes"
+    label="الملاحظات"
+    class="pos-notes"
+  />
+
+</v-card-text>
+        </v-defaults-provider>
+
+        <!-- الإجمالي والأزرار -->
+        <v-card-actions class="insert-actions">
+
+          <strong>الإجمالي: 0</strong>
 
           <v-spacer />
 
@@ -174,7 +284,6 @@ async function save(event: SubmitEventPromise) {
             color="primary"
             variant="flat"
             prepend-icon="mdi-check"
-            :loading="saving"
             disabled
           >
             حفظ
@@ -183,8 +292,61 @@ async function save(event: SubmitEventPromise) {
         </v-card-actions>
 
       </v-card>
-
     </v-form>
-
   </v-dialog>
 </template>
+
+<style scoped src="../shared/entityDialog.css"></style>
+
+<style scoped>
+.insert-card {
+  overflow: hidden;
+}
+
+.insert-header {
+  flex-shrink: 0;
+}
+
+.pos-content,
+.pos-info {
+  display: grid;
+  gap: 1rem;
+}
+
+.pos-content {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: hidden;
+}
+
+.pos-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.pos-scroll {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.pos-info {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  flex: none;
+}
+
+@media (max-width: 959px) {
+  .pos-content {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+
+  .pos-info {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 36vh;
+    overflow-y: auto;
+  }
+
+  .pos-notes {
+    grid-column: 1 / -1;
+  }
+}
+</style>

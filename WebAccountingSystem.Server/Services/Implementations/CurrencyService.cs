@@ -52,6 +52,7 @@ namespace AccountingSystem.Services.Implementations
             return ordered.ThenBy(currency => currency.Id).ToPagedResultAsync(filter, currency => new CurrencyDto
             {
                 Id = currency.Id,
+                CreatedUserId = currency.CreatedById ?? Guid.Empty,
                 CurrencyName = currency.CurrencyName,
                 CurrencySymbol = currency.CurrencySymbol,
                 CurrencyEqual = currency.CurrencyEqual,
@@ -70,6 +71,7 @@ namespace AccountingSystem.Services.Implementations
                 .Select(c => new CurrencyDto
                 {
                     Id = c.Id,
+                    CreatedUserId = c.CreatedById ?? Guid.Empty,
                     CurrencyName = c.CurrencyName,
                     CurrencySymbol = c.CurrencySymbol,
                     CurrencyEqual = c.CurrencyEqual,
@@ -93,6 +95,7 @@ namespace AccountingSystem.Services.Implementations
                 .Select(c => new CurrencyDto
                 {
                     Id = c.Id,
+                    CreatedUserId = c.CreatedById ?? Guid.Empty,
                     CurrencyName = c.CurrencyName,
                     CurrencySymbol = c.CurrencySymbol,
                     CurrencyEqual = c.CurrencyEqual,

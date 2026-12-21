@@ -69,6 +69,7 @@ namespace AccountingSystem.Services.Implementations
             Expression<Func<AccountsTree, AccountsTreeDto>> project = account => new AccountsTreeDto
             {
                 Id = account.Id,
+                CreatedUserId = account.CreatedById ?? Guid.Empty,
                 ParentGuid = account.ParentGuid,
                 AccountCode = account.AccountCode,
                 AccountName = account.AccountName,
@@ -78,6 +79,7 @@ namespace AccountingSystem.Services.Implementations
                 Parent = account.Parent == null ? null : new AccountsTreeDto
                 {
                     Id = account.Parent.Id,
+                    CreatedUserId = account.Parent.CreatedById ?? Guid.Empty,
                     AccountName = account.Parent.AccountName
                 }
             };
@@ -90,14 +92,11 @@ namespace AccountingSystem.Services.Implementations
             return new PagedResultDto<AccountsTreeDto, AccountsTreeFilterDto>
             {
                 Filter = filter,
-                Items = new PaginatedListDto<AccountsTreeDto>
-                {
-                    Items = items,
-                    CurrentPage = 1,
-                    PageSize = -1,
-                    TotalCount = items.Count,
-                    TotalPages = items.Count == 0 ? 0 : 1
-                }
+                Items = items,
+                CurrentPage = 1,
+                PageSize = -1,
+                TotalCount = items.Count,
+                TotalPages = items.Count == 0 ? 0 : 1
             };
         }
 
@@ -136,6 +135,7 @@ namespace AccountingSystem.Services.Implementations
                 .Select(a => new AccountsTreeDto
                 {
                     Id = a.Id,
+                    CreatedUserId = a.CreatedById ?? Guid.Empty,
                     ParentGuid = a.ParentGuid,
                     AccountCode = a.AccountCode,
                     AccountName = a.AccountName,
@@ -167,6 +167,7 @@ namespace AccountingSystem.Services.Implementations
             return new AccountsTreeDto
             {
                 Id = entity.Id,
+                CreatedUserId = entity.CreatedById ?? Guid.Empty,
                 ParentGuid = entity.ParentGuid,
                 AccountCode = entity.AccountCode,
                 AccountName = entity.AccountName,

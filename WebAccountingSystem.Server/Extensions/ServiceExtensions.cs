@@ -79,6 +79,7 @@ namespace AccountingSystem.Extensions
             services.AddScoped<IAccountsTreeService, AccountsTreesService>();
             services.AddScoped<IBillService, BillService>();
             services.AddScoped<IVoucherService, VoucherService>();
+            services.AddScoped<ReportService>();
             services.AddScoped<IEmployeeService, EmployeeService>();
             services.AddScoped<IGroupService, GroupService>();
         }

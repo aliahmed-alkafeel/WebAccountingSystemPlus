@@ -5,6 +5,7 @@ import { getAccessToken } from './tokenService'
 type TokenClaims = {
   sub: string
   name: string
+  fullName?: string
   group: string
   role?: string | string[]
   exp: number
@@ -27,5 +28,6 @@ export const permissions = computed(() => {
 })
 
 export function hasPermission(permission: unknown): boolean {
+  if (Array.isArray(permission)) return permission.some(name => permissions.value.includes(name))
   return typeof permission === 'string' && permissions.value.includes(permission)
 }

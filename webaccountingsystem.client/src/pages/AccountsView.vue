@@ -8,7 +8,7 @@ import { useEntityForm } from '@/composables/useEntityForm'
 import { hasPermission } from '@/services/permissionService'
 import { useAccountTree } from '@/composables/useAccountTree'
 import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
-import EntityList, { type Column, type Row } from '../components/EntityList.vue'
+import EntityList, { type Column, type PagedResponse, type Row } from '../components/EntityList.vue'
 import { formatStatus } from '../components/entityListFormat'
 import { accountRules } from '@/validators/accountsTree'
 
@@ -25,7 +25,14 @@ const form = reactive(useEntityForm('/api/accounts', () => ({
 let previousParent: string | null
 
 function editAccount(row: Row) {
-  form.edit(row)
+  form.edit({
+    id: row.id,
+    accountCode: row.accountCode,
+    accountName: row.accountName,
+    parentGuid: row.parentGuid ?? null,
+    isActive: row.isActive,
+    notes: row.notes ?? '',
+  })
   previousParent = form.data.parentGuid
 }
 
@@ -81,11 +88,11 @@ watch([
   findingParent.value = true
   const timer = setTimeout(async () => {
     try {
-      const { data } = await api.get<{ items: { items: Parent[] } }>('/api/accounts/GetPaged', {
+      const { data } = await api.get<PagedResponse<Parent>>('/api/accounts/GetPaged', {
         params: { page: 1, pageSize: -1, search },
         signal: controller.signal,
       })
-      if (!controller.signal.aborted) showOptions(data.items.items)
+      if (!controller.signal.aborted) showOptions(data.items)
     } catch {
       if (!controller.signal.aborted) parentError.value = 'تعذّر البحث عن الحساب الأب.'
     } finally {
@@ -197,6 +204,12 @@ const columns: Column[] = [
             @click.stop="failed.has(item.id) ? retry(item.id) : toggle(item.id)"
           />
           <span v-else class="arrow-space" />
+          <v-icon
+            :icon="item.isLeaf ? 'mdi-file-outline' : item.open ? 'mdi-folder-open' : 'mdi-folder'"
+            :color="item.isLeaf ? 'secondary' : 'primary'"
+            size="20"
+            aria-hidden="true"
+          />
           <span class="code-value">{{ item.accountCode }}</span>
         </div>
       </template>
@@ -222,7 +235,7 @@ const columns: Column[] = [
 .code-value {
   flex: none;
   margin-inline-start: 4px;
-  max-width: calc(100% - 32px);
+  max-width: calc(100% - 52px);
   overflow-wrap: anywhere;
 }
 </style>

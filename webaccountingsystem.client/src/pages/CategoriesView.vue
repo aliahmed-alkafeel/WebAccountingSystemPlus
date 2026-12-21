@@ -34,9 +34,9 @@ const columns: Column[] = [
 
 <template>
   <section>
-    <AppHeader title="الأصناف" type="صنف" :can-add="hasPermission('إدارة الفئات')" @add="form.insert()" />
+    <AppHeader title="الأصناف" type="صنف" :can-add="hasPermission('إدارة الأصناف')" @add="form.insert()" />
     <EntityForm
-      v-if="hasPermission('إدارة الفئات')"
+      v-if="hasPermission('إدارة الأصناف')"
       v-model="form.formOpen"
       :mode="form.mode"
       type="صنف"
@@ -54,7 +54,7 @@ const columns: Column[] = [
       <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="categoryRules.notes" />
     </EntityForm>
     <DeleteEntity
-      v-if="hasPermission('إدارة الفئات')"
+      v-if="hasPermission('إدارة الأصناف')"
       v-model="form.deleteOpen"
       type="صنف"
       :endpoint="form.endpoint"
@@ -63,7 +63,7 @@ const columns: Column[] = [
 
     <EntityFilters search-label="اسم الصنف" :filters="filters" @apply="query = $event" />
     <EntityList
-      :can-manage="hasPermission('إدارة الفئات')"
+      :can-manage="hasPermission('إدارة الأصناف')"
       ref="list" endpoint="/api/categories/GetPaged" :columns="columns" :query="query"
       @edit="form.edit"
       @delete="row => form.confirmDelete(row.id, row.name)" />

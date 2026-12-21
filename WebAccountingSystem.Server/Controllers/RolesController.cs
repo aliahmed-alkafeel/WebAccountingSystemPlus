@@ -20,7 +20,7 @@ namespace AccountingSystem.Controllers
         [HttpGet]
         public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            return Ok(await _groupService.GetAllRolesAsync(cancellationToken));
         }
     }
 }

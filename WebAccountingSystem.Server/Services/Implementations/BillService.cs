@@ -1,19 +1,20 @@
-using Data.Repositories.Interfaces;
-using AccountingSystem.Services.Interfaces;
-using AccountingSystem.Repositories.Interfaces;
 using AccountingSystem.DTOs;
 using AccountingSystem.Entities;
 using AccountingSystem.Exceptions.NotFound;
+using AccountingSystem.Repositories.Interfaces;
+using AccountingSystem.Services.Interfaces;
+using Data.Repositories.Interfaces;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
-using Microsoft.EntityFrameworkCore;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-
 using WebAccountingSystem.Server.DTOs;
 using WebAccountingSystem.Server.DTOs.BillDTOs;
+using WebAccountingSystem.Server.Exceptions;
 using WebAccountingSystem.Server.Extensions;
 
 namespace AccountingSystem.Services.Implementations
@@ -70,6 +71,7 @@ namespace AccountingSystem.Services.Implementations
             return ordered.ThenBy(bill => bill.Id).ToPagedResultAsync(filter, bill => new BillDto
             {
                 Id = bill.Id,
+                CreatedUserId = bill.CreatedById ?? Guid.Empty,
                 BillNumber = bill.BillNumber,
                 BillType = bill.BillType,
                 Date = bill.Date,
@@ -81,11 +83,13 @@ namespace AccountingSystem.Services.Implementations
                 Currency = new CurrencyDto
                 {
                     Id = bill.Currency.Id,
+                    CreatedUserId = bill.Currency.CreatedById ?? Guid.Empty,
                     CurrencySymbol = bill.Currency.CurrencySymbol
                 },
                 AccountTree = new AccountsTreeDto
                 {
                     Id = bill.AccountTree.Id,
+                    CreatedUserId = bill.AccountTree.CreatedById ?? Guid.Empty,
                     AccountCode = bill.AccountTree.AccountCode,
                     AccountName = bill.AccountTree.AccountName
                 }
@@ -102,6 +106,7 @@ namespace AccountingSystem.Services.Implementations
                 .Select(b => new BillDto
                 {
                     Id = b.Id,
+                    CreatedUserId = b.CreatedById ?? Guid.Empty,
                     BillNumber = b.BillNumber,
                     BillType = b.BillType,
                     AccountTreeGuid = b.AccountTreeGuid,
@@ -112,12 +117,14 @@ namespace AccountingSystem.Services.Implementations
                     AccountTree = new AccountsTreeDto
                     {
                         Id = b.AccountTree.Id,
+                        CreatedUserId = b.AccountTree.CreatedById ?? Guid.Empty,
                         AccountCode = b.AccountTree.AccountCode,
                         AccountName = b.AccountTree.AccountName
                     },
                     Currency = new CurrencyDto
                     {
                         Id = b.Currency.Id,
+                        CreatedUserId = b.Currency.CreatedById ?? Guid.Empty,
                         CurrencyName = b.Currency.CurrencyName,
                         CurrencySymbol = b.Currency.CurrencySymbol
                     }
@@ -138,6 +145,7 @@ namespace AccountingSystem.Services.Implementations
                 .Select(b => new BillDto
                 {
                     Id = b.Id,
+                    CreatedUserId = b.CreatedById ?? Guid.Empty,
                     BillNumber = b.BillNumber,
                     BillType = b.BillType,
                     AccountTreeGuid = b.AccountTreeGuid,
@@ -148,12 +156,14 @@ namespace AccountingSystem.Services.Implementations
                     AccountTree = new AccountsTreeDto
                     {
                         Id = b.AccountTree.Id,
+                        CreatedUserId = b.AccountTree.CreatedById ?? Guid.Empty,
                         AccountCode = b.AccountTree.AccountCode,
                         AccountName = b.AccountTree.AccountName
                     },
                     Currency = new CurrencyDto
                     {
                         Id = b.Currency.Id,
+                        CreatedUserId = b.Currency.CreatedById ?? Guid.Empty,
                         CurrencyName = b.Currency.CurrencyName,
                         CurrencySymbol = b.Currency.CurrencySymbol
                     }
@@ -189,6 +199,7 @@ namespace AccountingSystem.Services.Implementations
                 .Select(b => new BillDto
                 {
                     Id = b.Id,
+                    CreatedUserId = b.CreatedById ?? Guid.Empty,
                     BillNumber = b.BillNumber,
                     BillType = b.BillType,
                     AccountTreeGuid = b.AccountTreeGuid,
@@ -199,12 +210,14 @@ namespace AccountingSystem.Services.Implementations
                     AccountTree = new AccountsTreeDto
                     {
                         Id = b.AccountTree.Id,
+                        CreatedUserId = b.AccountTree.CreatedById ?? Guid.Empty,
                         AccountCode = b.AccountTree.AccountCode,
                         AccountName = b.AccountTree.AccountName
                     },
                     Currency = new CurrencyDto
                     {
                         Id = b.Currency.Id,
+                        CreatedUserId = b.Currency.CreatedById ?? Guid.Empty,
                         CurrencyName = b.Currency.CurrencyName,
                         CurrencySymbol = b.Currency.CurrencySymbol
                     }
@@ -233,6 +246,7 @@ namespace AccountingSystem.Services.Implementations
                 .Select(bi => new BillItemDto
                 {
                     Id = bi.Id,
+                    CreatedUserId = bi.CreatedById ?? Guid.Empty,
                     BillGuid = bi.BillGuid,
                     ItemGuid = bi.ItemGuid,
                     Qty = bi.Qty,
@@ -241,6 +255,7 @@ namespace AccountingSystem.Services.Implementations
                     Item = new ItemDto
                     {
                         Id = bi.Item.Id,
+                        CreatedUserId = bi.Item.CreatedById ?? Guid.Empty,
                         Name = bi.Item.Name,
                         Barcode = bi.Item.Barcode
                     }
@@ -273,7 +288,9 @@ namespace AccountingSystem.Services.Implementations
             var cancellationToken = model.CancellationToken;
 
             await _currencyService.EnsureExactlyOneMainCurrencyAsync("إضافة الفاتورة", cancellationToken);
-
+            await ValidateStockAsync(model.BillItems.Select(i => (i.ItemGuid,
+                                     GetStockEffect(model.BillType, i.Qty))),
+                                     cancellationToken);
             var currency = await _unitOfWork.Repository<Currency>()
                 .NoTrackingSelect()
                 .FirstOrDefaultAsync(c => c.Id == model.CurrencyGuid, cancellationToken);
@@ -308,19 +325,19 @@ namespace AccountingSystem.Services.Implementations
                 Notes = model.Notes
             };
 
+            await _unitOfWork.Repository<Bill>().AddAsync(bill, cancellationToken);
+
             foreach (var item in model.BillItems)
             {
-                bill.BillItems.Add(new BillItem
+                await _unitOfWork.Repository<BillItem>().AddAsync(new BillItem
                 {
                     BillGuid = bill.Id,
                     ItemGuid = item.ItemGuid,
                     Qty = item.Qty,
                     Price = item.Price,
                     Notes = item.Notes
-                });
+                }, cancellationToken);
             }
-
-            await _unitOfWork.Repository<Bill>().AddAsync(bill, cancellationToken);
 
             var created = await _unitOfWork.SaveChangesAsync(cancellationToken) > 0;
 
@@ -372,7 +389,18 @@ namespace AccountingSystem.Services.Implementations
                 _logger.LogWarn($"BillService: Bill with ID {id} cannot be updated because the exchange rate is {model.CurrencyEqualValue}.");
                 throw new InvalidOperationException("سعر الصرف يجب أن يكون أكبر من صفر");
             }
+            var oldEffects = bill.BillItems.Where(i => !i.IsDeleted)
+                .Select(i => (i.ItemGuid,-GetStockEffect(bill.BillType, i.Qty)));
 
+            var newEffects = model.BillItems
+                .Select(i => (
+                    i.ItemGuid,
+                    GetStockEffect(model.BillType, i.Qty)
+                ));
+
+            await ValidateStockAsync(
+                oldEffects.Concat(newEffects),
+                cancellationToken);
             bill.BillNumber = model.BillNumber;
             bill.BillType = model.BillType;
             bill.AccountTreeGuid = model.AccountTreeGuid;
@@ -417,14 +445,14 @@ namespace AccountingSystem.Services.Implementations
                 }
                 else
                 {
-                    bill.BillItems.Add(new BillItem
+                    await _unitOfWork.Repository<BillItem>().AddAsync(new BillItem
                     {
                         BillGuid = bill.Id,
                         ItemGuid = item.ItemGuid,
                         Qty = item.Qty,
                         Price = item.Price,
                         Notes = item.Notes
-                    });
+                    }, cancellationToken);
                 }
             }
 
@@ -473,6 +501,56 @@ namespace AccountingSystem.Services.Implementations
             }
 
             return deletedBill;
+        }
+        private int GetStockEffect(string type, int qty)
+        {
+            return type switch
+            {
+                BillType.In => qty,
+                BillType.Out => -qty,
+                _ => throw new ArgumentException("نوع الفاتورة غير صالح.")
+            };
+        }
+
+        internal static readonly Expression<Func<BillItem, int>> StockMovement = line =>
+            line.IsDeleted || line.Bill.IsDeleted ? 0 :
+            line.Bill.BillType == BillType.In ? line.Qty :
+            line.Bill.BillType == BillType.Out ? -line.Qty : 0;
+
+        private Task<int> GetStockQuantityAsync(Guid itemGuid, CancellationToken cancellationToken)
+        {
+            return _unitOfWork.Repository<BillItem>()
+                .NoTrackingSelect()
+                .Where(line => line.ItemGuid == itemGuid)
+                .SumAsync(StockMovement, cancellationToken);
+        }
+        private async Task ValidateStockAsync(
+      IEnumerable<(Guid ItemGuid, int Delta)> changes,
+      CancellationToken cancellationToken)
+        {
+            foreach (var change in changes)
+            {
+                if (change.Delta >= 0)
+                    continue;
+
+                var available = await GetStockQuantityAsync(
+                    change.ItemGuid,
+                    cancellationToken);
+
+                if (available + change.Delta < 0)
+                {
+                    var item = await _unitOfWork.Repository<Item>()
+                        .NoTrackingSelect()
+                        .FirstOrDefaultAsync(
+                            i => i.Id == change.ItemGuid,
+                            cancellationToken);
+
+                    throw new ConflictException(
+                        $"المخزون غير كافٍ للمادة ({item?.Name}). " +
+                        $"المتوفر: {available}، " +
+                        $"المطلوب خصمه: {-change.Delta}.");
+                }
+            }
         }
     }
 }

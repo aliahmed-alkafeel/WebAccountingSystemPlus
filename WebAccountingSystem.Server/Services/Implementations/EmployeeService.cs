@@ -2,6 +2,7 @@ using AccountingSystem.DTOs;
 using AccountingSystem.Entities;
 using AccountingSystem.Exceptions.BadRequest;
 using AccountingSystem.Exceptions.NotFound;
+using AccountingSystem.Extensions;
 using AccountingSystem.Repositories.Interfaces;
 using AccountingSystem.Services.Interfaces;
 using Microsoft.AspNetCore.Identity;
@@ -23,15 +24,18 @@ namespace AccountingSystem.Services.Implementations
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly UserManager<Employee> _userManager;
+        private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly ILoggerManager _logger;
 
         public EmployeeService(
             IUnitOfWork unitOfWork,
             UserManager<Employee> userManager,
+            IHttpContextAccessor httpContextAccessor,
             ILoggerManager logger)
         {
             _unitOfWork = unitOfWork;
             _userManager = userManager;
+            _httpContextAccessor = httpContextAccessor;
             _logger = logger;
         }
 
@@ -62,6 +66,7 @@ namespace AccountingSystem.Services.Implementations
             return ordered.ThenBy(employee => employee.Id).ToPagedResultAsync(filter, employee => new EmployeeDto
             {
                 Id = employee.Id,
+                CreatedUserId = employee.CreatedById ?? Guid.Empty,
                 FirstName = employee.FirstName,
                 LastName = employee.LastName,
                 UserName = employee.UserName,
@@ -69,7 +74,12 @@ namespace AccountingSystem.Services.Implementations
                 PhoneNumber = employee.PhoneNumber,
                 EmployeeStartingDate = employee.EmployeeStartingDate,
                 EmployeeEndingDate = employee.EmployeeEndingDate,
-                Group = new GroupDto { Id = employee.Group.Id, GroupName = employee.Group.GroupName },
+                Group = new GroupDto
+                {
+                    Id = employee.Group.Id,
+                    CreatedUserId = employee.Group.CreatedById ?? Guid.Empty,
+                    GroupName = employee.Group.GroupName
+                },
                 Notes = employee.Notes,
             });
         }
@@ -117,6 +127,7 @@ namespace AccountingSystem.Services.Implementations
             return new EmployeeDto
             {
                 Id = employee.Id,
+                CreatedUserId = employee.CreatedById ?? Guid.Empty,
                 FirstName = employee.FirstName,
                 LastName = employee.LastName,
                 PhoneNumber = employee.PhoneNumber,
@@ -128,6 +139,7 @@ namespace AccountingSystem.Services.Implementations
                 Group = employee.Group == null ? null : new GroupDto
                 {
                     Id = employee.Group.Id,
+                    CreatedUserId = employee.Group.CreatedById ?? Guid.Empty,
                     GroupName = employee.Group.GroupName
                 },
             };
@@ -184,6 +196,8 @@ namespace AccountingSystem.Services.Implementations
 
             var employee = new Employee
             {
+                CreatedById = _httpContextAccessor.HttpContext?.User.GetUserId()
+                    ?? throw new InvalidOperationException("تعذر تحديد معرّف منشئ حساب الموظف."),
                 UserName = model.UserName,
                 Email = model.Email,
                 FirstName = model.FirstName,
@@ -372,6 +386,13 @@ namespace AccountingSystem.Services.Implementations
         {
             _logger.LogDebug($"EmployeeService: DeleteEmployeeAsync started for employee ID {id}.");
 
+            var currentUserId = _httpContextAccessor.HttpContext?.User.GetUserId();
+            if (currentUserId is null || currentUserId == Guid.Empty)
+                throw new BadRequestException("تعذّر تحديد هوية الموظف الحالي.");
+
+            if (id == currentUserId)
+                throw new ConflictException("لا يمكنك حذف حسابك الشخصي.");
+
             var employee = await _unitOfWork.Repository<Employee>()
                 .Select()
                 .Include(e => e.Group)
@@ -391,7 +412,7 @@ namespace AccountingSystem.Services.Implementations
                 InitUserGroup.Administrator)
             {
                 _logger.LogWarn($"EmployeeService: Employee with ID {id} cannot be deleted because they belong to the administrator group.");
-                throw new InvalidOperationException("لا يمكن حذف موظف ينتمي إلى مجموعة المسؤولين.");
+                throw new ConflictException("لا يمكن حذف موظف ينتمي إلى مجموعة المسؤولين.");
             }
 
             if (!employee.EmployeeEndingDate.HasValue)

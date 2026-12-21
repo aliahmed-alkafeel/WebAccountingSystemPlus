@@ -2,7 +2,7 @@
 import api from '@/services/api'
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useDisplay } from 'vuetify'
-
+import EntityPagination from './shared/EntityPagination.vue'
 export type Row = Record<string, unknown>
 
 export type Column = {
@@ -14,11 +14,9 @@ export type Column = {
   headerProps?: { class?: string }
 }
 
-type PagedResponse = {
-  items: {
-    items: Row[]
-    totalCount: number
-  }
+export type PagedResponse<T = Row> = {
+  items: T[]
+  totalCount: number
 }
 
 type Sort = {
@@ -75,6 +73,7 @@ const headers = computed(() => {
     sortable: false,
     width: `${actionsWidth.value}px`,
     align: 'center' as const,
+    cellProps: { style: { paddingBlock: '4px' } },
   }]
 })
 
@@ -141,19 +140,16 @@ async function loadItems(options: TableOptions) {
 
     if (controller.signal.aborted) return
 
-    const page = data?.items
-
     if (
-      !page ||
-      !Array.isArray(page.items) ||
-      !Number.isSafeInteger(page.totalCount) ||
-      page.totalCount < 0
+      !Array.isArray(data?.items) ||
+      !Number.isSafeInteger(data.totalCount) ||
+      data.totalCount < 0
     ) {
       throw new Error('Expected a paginated response')
     }
 
-    serverItems.value = page.items
-    totalItems.value = page.totalCount
+    serverItems.value = data.items
+    totalItems.value = data.totalCount
   } catch {
     if (controller.signal.aborted) return
     error.value = 'تعذّر تحميل البيانات.'
@@ -181,15 +177,12 @@ onUnmounted(() => request?.abort())
         fixed-header
         v-model:page="page"
         v-model:items-per-page="itemsPerPage"
-        :hide-default-footer="props.disablePagination"
-        :items-per-page-options="[10, 25, 50]"
         :headers="headers"
         :items="props.tree?.rows ?? serverItems"
         :items-length="props.tree?.rows.length ?? totalItems"
         :loading="loading"
         :row-props="props.rowProps"
         item-value="id"
-        page-text="{0} إلى {1} من أصل {2}"
         loading-text="جارٍ تحميل البيانات..."
         no-data-text="لا توجد سجلات."
         @update:options="loadItems">
@@ -212,9 +205,19 @@ onUnmounted(() => request?.abort())
               variant="text"
               size="small"
               title="حذف"
-              @click.stop="emit('delete', item)"
-            />
+              @click.stop="emit('delete', item)" />
           </div>
+
+        </template>
+                <template #bottom="{ pageCount, itemsLength, setItemsPerPage }">
+          <EntityPagination
+            v-if="!disablePagination"
+            v-model:page="page"
+            :items-per-page="itemsPerPage"
+            :items-length="itemsLength"
+            :page-count="pageCount"
+            @update:items-per-page="setItemsPerPage"
+          />
         </template>
       </v-data-table-server>
     </v-card>
@@ -230,14 +233,13 @@ onUnmounted(() => request?.abort())
 }
 
   .data-table :deep(.v-table__wrapper) {
-    min-height: calc( var(--v-table-header-height) + var(--v-table-row-height) * 10 );
-    max-height: 800px;
-    overflow-y: auto;
+    height: calc( var(--v-table-header-height) + var(--v-table-row-height) * 10 );
   }
 
 .data-table :deep(.v-table__wrapper > table) {
   min-width: calc(var(--entity-column-count) * 6.5rem);
 }
+
 
 .data-table :deep(.v-table__wrapper > table > thead > tr > th) {
   background: rgb(var(--v-theme-surface-tint));
@@ -254,13 +256,8 @@ onUnmounted(() => request?.abort())
   overflow-wrap: anywhere;
 }
 
-.data-table :deep(.v-data-table-footer) {
-  justify-content: center;
-  padding-block: 0.5rem;
-  border-block-start: 1px solid rgb(var(--v-theme-outline));
-}
   .data-table :deep(tbody tr > td) {
-    padding-block: 8px;
+    padding-block: 6px;
   }
 
   .data-table :deep(tbody tr:hover > td) {
@@ -271,4 +268,5 @@ onUnmounted(() => request?.abort())
     background-color: rgb(var(--v-theme-surface-muted));
     color: rgb(var(--v-theme-secondary));
   }
+
 </style>

@@ -123,6 +123,7 @@ namespace AccountingSystem.Services.Implementations
             var claims = new List<Claim> {
                 new Claim(JwtRegisteredClaimNames.Sub, _employee!.Id.ToString()),
                 new Claim(JwtRegisteredClaimNames.Name, _employee.UserName!),
+                new Claim("fullName", $"{_employee.FirstName} {_employee.LastName}"),
                 new Claim("group", group.GroupName)
             };
 

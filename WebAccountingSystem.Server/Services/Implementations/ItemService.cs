@@ -44,6 +44,7 @@ namespace AccountingSystem.Services.Implementations
                 .Select(i => new ItemDto
                 {
                     Id = i.Id,
+                    CreatedUserId = i.CreatedById ?? Guid.Empty,
                     Name = i.Name,
                     Barcode = i.Barcode,
                     Price = i.Price,
@@ -52,6 +53,7 @@ namespace AccountingSystem.Services.Implementations
                     Category = new CategoryDto
                     {
                         Id = i.Category.Id,
+                        CreatedUserId = i.Category.CreatedById ?? Guid.Empty,
                         Name = i.Category.Name,
                         IsActive = i.Category.IsActive
                     },
@@ -62,7 +64,7 @@ namespace AccountingSystem.Services.Implementations
             return items;
         }
 
-        public async Task<ItemsPageDto> GetPagedItemsAsync(ItemFilterDto filter)
+        public Task<PagedResultDto<ItemDto, ItemFilterDto>> GetPagedItemsAsync(ItemFilterDto filter)
         {
             var items = _unitOfWork.Repository<Item>().NoTrackingSelect();
 
@@ -105,33 +107,24 @@ namespace AccountingSystem.Services.Implementations
                 _ => items.OrderBy(item => item.Name)
             };
 
-            var dtoPage = await orderedItems
-                .ThenBy(item => item.Id)
-                .ToPagedListAsync(
-                    filter.Page,
-                    filter.PageSize,
-                    item => new ItemDto
-                    {
-                        Id = item.Id,
-                        Name = item.Name,
-                        Barcode = item.Barcode,
-                        Price = item.Price,
-                        IsActive = item.IsActive,
-                        Notes = item.Notes,
-                        Category = new CategoryDto
-                        {
-                            Id = item.Category.Id,
-                            Name = item.Category.Name,
-                            IsActive = item.Category.IsActive
-                        }
-                    },
-                    filter.CancellationToken);
-
-            return new ItemsPageDto
+            return orderedItems.ThenBy(item => item.Id).ToPagedResultAsync(filter, item => new ItemDto
             {
-                Items = dtoPage,
-                Filter = filter
-            };
+                Id = item.Id,
+                CreatedUserId = item.CreatedById ?? Guid.Empty,
+                Name = item.Name,
+                Barcode = item.Barcode,
+                Price = item.Price,
+                StockQuantity = item.BillItems.AsQueryable().Sum(BillService.StockMovement),
+                IsActive = item.IsActive,
+                Notes = item.Notes,
+                Category = new CategoryDto
+                {
+                    Id = item.Category.Id,
+                    CreatedUserId = item.Category.CreatedById ?? Guid.Empty,
+                    Name = item.Category.Name,
+                    IsActive = item.Category.IsActive
+                }
+            });
         }
 
         public async Task<ItemDto> GetItemByIdAsync(Guid id, CancellationToken cancellationToken = default)
@@ -144,6 +137,7 @@ namespace AccountingSystem.Services.Implementations
                 .Select(i => new ItemDto
                 {
                     Id = i.Id,
+                    CreatedUserId = i.CreatedById ?? Guid.Empty,
                     Name = i.Name,
                     Barcode = i.Barcode,
                     Price = i.Price,

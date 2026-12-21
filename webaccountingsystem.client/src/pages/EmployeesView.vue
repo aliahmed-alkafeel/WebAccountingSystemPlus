@@ -54,7 +54,7 @@ const filters: ListFilter[] = [
 const columns: Column[] = [
   { key: 'firstName', title: 'الاسم الأول', width: 9 },
   { key: 'lastName', title: 'اسم العائلة', width: 9 },
-  { key: 'username', title: 'اسم المستخدم', width: 10, sortable: false },
+  { key: 'userName', title: 'اسم المستخدم', width: 10, sortable: false },
   { key: 'group.groupName', title: 'المجموعة', width: 11 },
   { key: 'phoneNumber', title: 'رقم الهاتف', width: 12, sortable: false },
   { key: 'email', title: 'البريد الإلكتروني', width: 15, sortable: false },

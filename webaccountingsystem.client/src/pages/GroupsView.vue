@@ -1,29 +1,59 @@
 <script setup lang="ts">
-import { reactive, ref, useTemplateRef } from 'vue'
+import { computed, reactive, ref, useTemplateRef } from 'vue'
 import AppHeader from '../components/shared/AppHeader.vue'
 import EntityForm from '../components/shared/EntityForm.vue'
 import DeleteEntity from '../components/shared/DeleteEntity.vue'
 import { useEntityForm } from '@/composables/useEntityForm'
+import { useEntityOptions } from '@/composables/useEntityOptions'
 import { hasPermission } from '@/services/permissionService'
 import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
 import EntityList, { type Row } from '../components/EntityList.vue'
 import { groupRules } from '@/validators/groups'
 
-const list = useTemplateRef('list')
+type Role = { id: string; roleName: string }
 type GroupLink = { id: string; role: { id: string } }
+
+const list = useTemplateRef('list')
+const roles = useEntityOptions<Role>('/api/roles', 'إدارة المجموعات')
+const roleRows = computed(() => {
+  const rows: Record<string, Role[]> = {}
+  for (const role of roles.options.items) {
+    const page = role.roleName.replace(/^(عرض|إدارة) /, '')
+    rows[page] ??= []
+    if (role.roleName.startsWith('عرض ')) rows[page].unshift(role)
+    else rows[page].push(role)
+  }
+  return rows
+})
+
 const form = reactive(useEntityForm('/api/groups', () => ({
   groupName: '',
-  groupRoles: [] as { id: string; roleGuid: string }[],
+  roleIds: [] as string[],
+  existingRoles: [] as { id: string; roleGuid: string }[],
   notes: '',
 })))
 
 function editGroup(row: Row) {
-  const groupRoles = (row.groupRoles as GroupLink[]).map(link => ({
+  const existingRoles = (row.groupRoles as GroupLink[]).map(link => ({
     id: link.id,
     roleGuid: link.role.id,
   }))
-  form.edit({ ...row, groupRoles })
+  form.edit({
+    id: row.id,
+    groupName: row.groupName,
+    notes: row.notes ?? '',
+    existingRoles,
+    roleIds: existingRoles.map(link => link.roleGuid),
+  })
 }
+
+const groupPayload = computed(() => ({
+  groupName: form.data.groupName,
+  notes: form.data.notes,
+  groupRoles: form.data.roleIds.map(roleGuid =>
+    form.data.existingRoles.find(link => link.roleGuid === roleGuid) ?? { roleGuid }
+  ),
+}))
 
 const query = ref<ListQuery>({})
 const filters: ListFilter[] = [
@@ -46,10 +76,29 @@ const columns = [
       :mode="form.mode"
       type="مجموعة"
       :endpoint="form.endpoint"
-      :data="form.data"
+      :data="groupPayload"
+      @open="roles.load"
       @saved="list?.reload()"
     >
       <v-text-field v-model="form.data.groupName" label="اسم المجموعة" :rules="groupRules.groupName" />
+      <v-progress-linear v-if="roles.options.loading" indeterminate color="primary" aria-label="تحميل الصلاحيات" />
+      <v-alert v-else-if="roles.options.errorMessages" type="error" variant="tonal">
+        {{ roles.options.errorMessages }}
+      </v-alert>
+      <fieldset v-else class="border-0 pa-0">
+        <legend class="font-weight-bold mb-1">الصلاحيات</legend>
+        <div v-for="(row, page) in roleRows" :key="page" class="d-flex">
+          <v-checkbox
+            v-for="role in row"
+            :key="role.id"
+            v-model="form.data.roleIds"
+            :value="role.id"
+            :label="role.roleName"
+            class="w-50"
+            hide-details
+          />
+        </div>
+      </fieldset>
       <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="groupRules.notes" />
     </EntityForm>
     <DeleteEntity

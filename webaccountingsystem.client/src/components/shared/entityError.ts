@@ -8,6 +8,5 @@ export function entityError(cause: unknown, fallback: string) {
   if (status === 500) return fallback
 
   const messages = Object.values(data?.errors ?? {}).flat().join(' ')
-  const message = messages || data?.message || data?.Message
-  return message 
+  return messages || data?.message || data?.Message || fallback
 }

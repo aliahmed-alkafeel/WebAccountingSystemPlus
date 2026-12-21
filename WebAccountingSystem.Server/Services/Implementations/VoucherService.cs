@@ -71,6 +71,7 @@ namespace AccountingSystem.Services.Implementations
             return ordered.ThenBy(voucher => voucher.Id).ToPagedResultAsync(filter, voucher => new VoucherDto
             {
                 Id = voucher.Id,
+                CreatedUserId = voucher.CreatedById ?? Guid.Empty,
                 VoucherNumber = voucher.VoucherNumber,
                 VoucherType = voucher.VoucherType,
                 Date = voucher.Date,
@@ -80,11 +81,13 @@ namespace AccountingSystem.Services.Implementations
                 AccountTree = new AccountsTreeDto
                 {
                     Id = voucher.AccountTree.Id,
+                    CreatedUserId = voucher.AccountTree.CreatedById ?? Guid.Empty,
                     AccountName = voucher.AccountTree.AccountName
                 },
                 Currency = new CurrencyDto
                 {
                     Id = voucher.Currency.Id,
+                    CreatedUserId = voucher.Currency.CreatedById ?? Guid.Empty,
                     CurrencyName = voucher.Currency.CurrencyName,
                     CurrencySymbol = voucher.Currency.CurrencySymbol
                 }
@@ -101,6 +104,7 @@ namespace AccountingSystem.Services.Implementations
                 .Select(v => new VoucherDto
                 {
                     Id = v.Id,
+                    CreatedUserId = v.CreatedById ?? Guid.Empty,
                     VoucherNumber = v.VoucherNumber,
                     VoucherType = v.VoucherType,
                     AccountTreeGuid = v.AccountTreeGuid,
@@ -112,12 +116,14 @@ namespace AccountingSystem.Services.Implementations
                     AccountTree = new AccountsTreeDto
                     {
                         Id = v.AccountTree.Id,
+                        CreatedUserId = v.AccountTree.CreatedById ?? Guid.Empty,
                         AccountCode = v.AccountTree.AccountCode,
                         AccountName = v.AccountTree.AccountName
                     },
                     Currency = new CurrencyDto
                     {
                         Id = v.Currency.Id,
+                        CreatedUserId = v.Currency.CreatedById ?? Guid.Empty,
                         CurrencyName = v.Currency.CurrencyName,
                         CurrencySymbol = v.Currency.CurrencySymbol
                     }
@@ -138,6 +144,7 @@ namespace AccountingSystem.Services.Implementations
                 .Select(v => new VoucherDto
                 {
                     Id = v.Id,
+                    CreatedUserId = v.CreatedById ?? Guid.Empty,
                     VoucherNumber = v.VoucherNumber,
                     VoucherType = v.VoucherType,
                     AccountTreeGuid = v.AccountTreeGuid,

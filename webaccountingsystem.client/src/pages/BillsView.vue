@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref, useTemplateRef } from 'vue'
 import AppHeader from '../components/shared/AppHeader.vue'
-import EntityForm from '../components/shared/EntityForm.vue'
+import POSDialog from '../components/Bills/POSDialog.vue'
 import DeleteEntity from '../components/shared/DeleteEntity.vue'
 import { useEntityForm } from '@/composables/useEntityForm'
 import { hasPermission } from '@/services/permissionService'
@@ -24,7 +24,7 @@ const items = useEntityOptions<{
   barcode: string
   price: number
   isActive: boolean
-}>('/api/items', 'عرض الأصناف')
+}>('/api/items', 'عرض المواد')
 const barcode = ref('')
 const dates = useDate()
 
@@ -149,7 +149,7 @@ const columns: Column[] = [
         </v-btn>
       </div>
     </AppHeader>
-    <EntityForm
+    <POSDialog
       v-if="hasPermission('إدارة الفواتير')"
       v-model="form.formOpen"
       :mode="form.mode"
@@ -165,22 +165,22 @@ const columns: Column[] = [
         v-model="form.data.billType"
         :items="billTypes"
         label="نوع الفاتورة"
-        :rules="billRules.billType"
-      />
+        :rules="billRules.billType"/>
+
       <v-text-field
         :class="{ half: form.mode === 'edit' }"
         v-model="form.data.date"
         type="date"
         label="التاريخ"
-        :rules="billRules.date"
-      />
+        :rules="billRules.date"/>
+
       <v-autocomplete
         v-model="form.data.accountTreeGuid"
         v-bind="accounts.options"
         item-title="accountName"
         label="الحساب"
-        :rules="billRules.accountTreeGuid"
-      />
+        :rules="billRules.accountTreeGuid"/>
+
       <v-autocomplete
         class="half"
         v-model="form.data.currencyGuid"
@@ -188,8 +188,8 @@ const columns: Column[] = [
         item-title="currencyName"
         label="العملة"
         :rules="billRules.currencyGuid"
-        @update:model-value="selectCurrency"
-      />
+        @update:model-value="selectCurrency"/>
+
       <v-text-field
         class="half"
         :model-value="form.data.currencyEqualValue"
@@ -251,7 +251,7 @@ const columns: Column[] = [
         إضافة بند
       </v-btn>
       <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="billRules.notes" />
-    </EntityForm>
+    </POSDialog>
     <DeleteEntity
       v-if="hasPermission('إدارة الفواتير')"
       v-model="form.deleteOpen"

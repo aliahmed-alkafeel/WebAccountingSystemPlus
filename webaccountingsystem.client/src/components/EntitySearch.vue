@@ -15,6 +15,5 @@ const search = defineModel<string | null>({ required: true })
     variant="outlined"
     clearable
     :rules="filterRules.search"
-    hide-details="auto"
-  />
+    hide-details="auto"/>
 </template>

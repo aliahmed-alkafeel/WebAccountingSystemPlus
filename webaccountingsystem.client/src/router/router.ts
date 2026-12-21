@@ -21,15 +21,21 @@ const router = createRouter({
       meta: { requiresAuth: true },
       children: [
         {
+          path: 'reports',
+          name: 'reports',
+          meta: { permission: ['عرض الفواتير', 'عرض السندات'] },
+          component: () => import('../pages/ReportsView.vue'),
+        },
+        {
           path: 'categories',
           name: 'categories',
-          meta: { permission: 'عرض الفئات' },
+          meta: { permission: 'عرض الأصناف' },
           component: () => import('../pages/CategoriesView.vue'),
         },
         {
           path: 'items',
           name: 'items',
-          meta: { permission: 'عرض الأصناف' },
+          meta: { permission: 'عرض المواد' },
           component: () => import('../pages/ItemsView.vue'),
         },
         {

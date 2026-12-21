@@ -1,29 +1,48 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useDisplay } from 'vuetify'
+import api from '@/services/api'
 import { logout } from '../../services/authService'
-import { hasPermission } from '@/services/permissionService'
+import { claims, hasPermission } from '@/services/permissionService'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue3-toastify'
+import ConfirmDialog from './ConfirmDialog.vue'
 
 const router = useRouter()
 const { mobile } = useDisplay({ mobileBreakpoint: 'md' })
 const drawer = ref(!mobile.value)
 const rail = ref(false)
 const collapsed = computed(() => !mobile.value && rail.value)
-async function handleLogout(){
-  try{
+const logoutOpen = ref(false)
+const loggingOut = ref(false)
+const employeeName = ref('')
+const fullName = computed(() => claims.value?.fullName || employeeName.value)
 
+onMounted(async () => {
+  const user = claims.value
+  if (!user?.sub || user.fullName || !hasPermission('عرض الموظفين')) return
+
+  const employee = await api.get<{ fullName: string }>(`/api/employees/${user.sub}`).catch(() => null)
+  employeeName.value = employee?.data.fullName ?? ''
+})
+
+async function handleLogout() {
+  if (loggingOut.value) return
+  loggingOut.value = true
+  try {
     await logout()
+    logoutOpen.value = false
     await router.replace({ name: 'login' })
-        toast.success('تم تسجيل الخروج بنجاح.')
-
-  }
-  catch {
+    toast.success('تم تسجيل الخروج بنجاح.')
+  } catch {
     toast.error('تعذّر تسجيل الخروج. يرجى المحاولة مرة أخرى.')
+  } finally {
+    loggingOut.value = false
+  }
 }
-}
+
 const items = [
+  { title: 'التقارير', icon: 'mdi-chart-box-outline', to: { name: 'reports' } },
   { title: 'الأصناف', icon: 'mdi-shape-outline', to: { name: 'categories' } },
   { title: 'المواد', icon: 'mdi-package-variant-closed', to: { name: 'items' } },
   { title: 'العملات', icon: 'mdi-currency-usd', to: { name: 'currencies' } },
@@ -32,7 +51,7 @@ const items = [
   { title: 'السندات', icon: 'mdi-file-document-outline', to: { name: 'vouchers' } },
   { title: 'الموظفون', icon: 'mdi-account-tie-outline', to: { name: 'employees' } },
   { title: 'المجموعات', icon: 'mdi-account-group-outline', to: { name: 'groups' } },
-  { title: 'تسجيل الخروج', icon: 'mdi-logout', onClick: handleLogout},
+  { title: 'تسجيل الخروج', icon: 'mdi-logout', onClick: () => { logoutOpen.value = true } },
 ]
 const visibleItems = computed(() =>
   items.filter(item => !item.to || hasPermission(router.resolve(item.to).meta.permission)),
@@ -110,10 +129,36 @@ function closeOnMobile() {
         :title="collapsed ? undefined : item.title"
         :aria-label="item.title"
         :to="item.to"
-        @click="closeOnMobile; item.onClick?.()"
+        @click="closeOnMobile(); item.onClick?.()"
       />
     </v-list>
+
+    <template v-if="claims?.name" #append>
+      <div class="d-flex align-center ga-3 mb-3 py-3" :class="collapsed ? 'justify-center' : 'sidebar-profile mx-3 px-3'">
+        <v-avatar color="primary" class="sidebar-avatar font-weight-bold" dir="ltr" :title="fullName">
+          {{ claims.name.slice(0, 2).toUpperCase() }}
+        </v-avatar>
+        <div v-if="!collapsed" class="overflow-hidden">
+          <div class="text-truncate font-weight-bold" :title="fullName">{{ fullName }}</div>
+          <div class="text-truncate text-body-medium text-secondary" :title="claims.group">
+            {{ claims.group }}
+          </div>
+        </div>
+      </div>
+    </template>
   </v-navigation-drawer>
+
+  <ConfirmDialog
+    v-model="logoutOpen"
+    max-width="520"
+    title="تسجيل الخروج"
+    icon="mdi-logout"
+    confirm-text="تسجيل الخروج"
+    :loading="loggingOut"
+    :persistent="loggingOut"
+    @confirm="handleLogout">
+    هل تريد تسجيل الخروج من حسابك؟
+  </ConfirmDialog>
 
   <v-main class="workspace">
     <v-container class="workspace-content" fluid>
@@ -194,13 +239,23 @@ function closeOnMobile() {
     margin-inline-end: 0; /* إلغاء الهامش الافتراضي */
   }
 
+.sidebar-profile {
+  background: rgba(var(--v-theme-accent), 0.07);
+  border: 1px solid rgba(var(--v-theme-accent), 0.12);
+  border-radius: 0.875rem;
+}
+
+.sidebar-avatar {
+/*  box-shadow: 0 0 0 3px rgb(var(--v-theme-navigation)), 0 3px 9px rgba(var(--v-theme-shadow), 0.2);*/
+}
+
 .workspace {
   min-width: 0;
   background: rgb(var(--v-theme-background));
 }
 
 .workspace-content {
-  padding: clamp(0.875rem, 2.6vw, 2rem);
+  padding: clamp(0.625rem, 2vw, 1.5rem);
 }
 
 .workspace :deep(h1.text-h5) {

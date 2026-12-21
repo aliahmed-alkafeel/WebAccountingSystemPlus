@@ -46,6 +46,7 @@ namespace AccountingSystem.Services.Implementations
             return ordered.ThenBy(category => category.Id).ToPagedResultAsync(filter, category => new CategoryDto
             {
                 Id = category.Id,
+                CreatedUserId = category.CreatedById ?? Guid.Empty,
                 Name = category.Name,
                 IsActive = category.IsActive,
                 Notes = category.Notes
@@ -61,6 +62,7 @@ namespace AccountingSystem.Services.Implementations
                 .Select(c => new CategoryDto
                 {
                     Id = c.Id,
+                    CreatedUserId = c.CreatedById ?? Guid.Empty,
                     Name = c.Name,
                     IsActive = c.IsActive,
                     Notes = c.Notes
@@ -81,6 +83,7 @@ namespace AccountingSystem.Services.Implementations
                 .Select(c => new CategoryDto
                 {
                     Id = c.Id,
+                    CreatedUserId = c.CreatedById ?? Guid.Empty,
                     Name = c.Name,
                     IsActive = c.IsActive,
                     Notes = c.Notes

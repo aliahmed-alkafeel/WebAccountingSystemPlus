@@ -12,7 +12,7 @@ import { itemRules } from '@/validators/items'
 import { filterRules } from '@/validators/filters'
 
 const list = useTemplateRef('list')
-const categories = useEntityOptions('/api/categories', 'عرض الفئات')
+const categories = useEntityOptions('/api/categories', 'عرض الأصناف')
 const form = reactive(useEntityForm('/api/items', () => ({
   name: '',
   barcode: '',
@@ -24,7 +24,9 @@ const form = reactive(useEntityForm('/api/items', () => ({
 
 function editItem(row: Row) {
   const category = row.category as { id: string } | null
-  form.edit({ ...row, categoryGuid: category?.id ?? null, price: Number(row.price) })
+  const data: Row = { ...row, categoryGuid: category?.id ?? null, price: Number(row.price) }
+  delete data.stockQuantity
+  form.edit(data)
 }
 
 const query = ref<ListQuery>({})
@@ -44,6 +46,7 @@ const columns = [
     width: 13,
     headerProps: { class: 'price-heading' },
   },
+  { key: 'stockQuantity', title: 'المخزون', width: 10, sortable: false },
   { key: 'isActive', title: 'الحالة', width: 12 },
   { key: 'notes', title: 'الملاحظات', sortable: false },
 ]
@@ -55,9 +58,9 @@ function itemRowProps({ item }: { item: Row }) {
 
 <template>
   <section>
-    <AppHeader title="المواد" type="منتج" :can-add="hasPermission('إدارة الأصناف')" @add="form.insert()" />
+    <AppHeader title="المواد" type="منتج" :can-add="hasPermission('إدارة المواد')" @add="form.insert()" />
     <EntityForm
-      v-if="hasPermission('إدارة الأصناف')"
+      v-if="hasPermission('إدارة المواد')"
       v-model="form.formOpen"
       :mode="form.mode"
       type="منتج"
@@ -69,7 +72,7 @@ function itemRowProps({ item }: { item: Row }) {
       <v-text-field
         v-model="form.data.barcode"
         label="الباركود"
-        prepend-inner-icon="mdi-barcode"
+        prepend-inner-icon="mdi-barcode-scan"
         dir="ltr"
         autocomplete="off"
         :rules="itemRules.barcode"
@@ -101,7 +104,7 @@ function itemRowProps({ item }: { item: Row }) {
       <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="itemRules.notes" />
     </EntityForm>
     <DeleteEntity
-      v-if="hasPermission('إدارة الأصناف')"
+      v-if="hasPermission('إدارة المواد')"
       v-model="form.deleteOpen"
       type="منتج"
       :endpoint="form.endpoint"
@@ -110,7 +113,7 @@ function itemRowProps({ item }: { item: Row }) {
     />
     <EntityFilters search-label="اسم المادة أو الباركود" :filters="filters" @apply="query = $event" />
 <EntityList
-  :can-manage="hasPermission('إدارة الأصناف')"
+  :can-manage="hasPermission('إدارة المواد')"
   ref="list"
   class="items-table"
   endpoint="/api/items/GetPaged"
