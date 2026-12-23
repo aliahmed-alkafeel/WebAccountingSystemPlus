@@ -12,7 +12,7 @@ namespace AccountingSystem.DTOs
     {
         public string Notes { get; set; } = string.Empty;
 
-        public int BillNumber { get; set; }
+        public int? BillNumber { get; set; }
         public string BillType { get; set; } = null!;
         public Guid AccountTreeGuid { get; set; }
         public Guid CurrencyGuid { get; set; }

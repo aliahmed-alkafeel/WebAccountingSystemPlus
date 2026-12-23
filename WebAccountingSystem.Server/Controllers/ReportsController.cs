@@ -7,7 +7,7 @@ namespace AccountingSystem.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    [Authorize(Roles = UserRole.AccessBills + "," + UserRole.AccessVoucher)]
+    [Authorize(Roles = UserRole.AccessReports)]
     public class ReportsController(ReportService reports) : ControllerBase
     {
         [HttpGet]
@@ -18,10 +18,8 @@ namespace AccountingSystem.Controllers
 
             // يشمل التقرير كامل الدقيقة الأخيرة المحددة في النموذج.
             var until = to.AddMinutes(1);
-            var bills = User.IsInRole(UserRole.AccessBills)
-                ? await reports.GetBillsAsync(from, until, cancellationToken) : null;
-            var vouchers = User.IsInRole(UserRole.AccessVoucher)
-                ? await reports.GetVouchersAsync(from, until, cancellationToken) : null;
+            var bills = await reports.GetBillsAsync(from, until, cancellationToken);
+            var vouchers = await reports.GetVouchersAsync(from, until, cancellationToken);
 
             return Ok(new { bills, vouchers });
         }

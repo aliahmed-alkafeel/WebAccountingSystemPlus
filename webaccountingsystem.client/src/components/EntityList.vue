@@ -41,6 +41,7 @@ const props = defineProps<{
   endpoint: string
   columns: Column[]
   canManage: boolean
+  form: { id: string; formOpen: boolean; deleteOpen: boolean }
   query?: Record<string, string | number | boolean>
   disablePagination?: boolean
   tree?: {
@@ -87,7 +88,6 @@ const page = ref(1)
 const itemsPerPage = ref(props.disablePagination ? -1 : 10)
 const loading = ref(true)
 const error = ref('')
-
 let request: AbortController | undefined
 let lastOptions: TableOptions = { page: 1, itemsPerPage: itemsPerPage.value, sortBy: [] }
 
@@ -168,7 +168,6 @@ onUnmounted(() => request?.abort())
     <v-alert v-if="error" type="error" variant="tonal">
       {{ error }}
     </v-alert>
-
     <v-card v-show="!error" class="entity-table-card" variant="outlined">
       <v-data-table-server
         class="data-table"
@@ -181,13 +180,29 @@ onUnmounted(() => request?.abort())
         :items="props.tree?.rows ?? serverItems"
         :items-length="props.tree?.rows.length ?? totalItems"
         :loading="loading"
-        :row-props="props.rowProps"
+        :row-props="context => ({
+          class: [
+            props.rowProps?.(context)?.class,
+            { 'selected-row': form.id && (form.formOpen || form.deleteOpen) && form.id === context.item.id },
+          ],
+        })"
         item-value="id"
         loading-text="جارٍ تحميل البيانات..."
         no-data-text="لا توجد سجلات."
         @update:options="loadItems">
         <template v-for="name in Object.keys($slots)" v-slot:[name]="slotProps">
           <slot :name="name" v-bind="slotProps" />
+        </template>
+        <template v-if="!$slots['item.isActive']" #[`item.isActive`]="{ item, value }">
+          <v-chip
+            v-if="typeof item.isActive === 'boolean'"
+            :color="item.isActive ? 'success' : 'error'"
+            size="small"
+            variant="tonal"
+          >
+            {{ value }}
+          </v-chip>
+          <template v-else>{{ value }}</template>
         </template>
         <template v-if="canManage" #[`item.actions`]="{ item }">
           <div class="d-flex justify-center ga-2">
@@ -207,9 +222,8 @@ onUnmounted(() => request?.abort())
               title="حذف"
               @click.stop="emit('delete', item)" />
           </div>
-
         </template>
-                <template #bottom="{ pageCount, itemsLength, setItemsPerPage }">
+        <template #bottom="{ pageCount, itemsLength, setItemsPerPage }">
           <EntityPagination
             v-if="!disablePagination"
             v-model:page="page"
@@ -268,5 +282,7 @@ onUnmounted(() => request?.abort())
     background-color: rgb(var(--v-theme-surface-muted));
     color: rgb(var(--v-theme-secondary));
   }
-
+  .data-table :deep(tbody tr.selected-row > td) {
+    background-color: rgba(255, 193, 7, 0.25);
+  }
 </style>

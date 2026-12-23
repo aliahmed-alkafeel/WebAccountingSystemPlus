@@ -4,6 +4,7 @@ import axios from 'axios'
 import { clearAccessToken, getAccessToken } from '@/services/tokenService'
 import { refreshToken } from '@/services/authService'
 import { claims, hasPermission } from '@/services/permissionService'
+import { firstPage, sidebarPages } from './sidebarPages'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -19,62 +20,7 @@ const router = createRouter({
       name: 'home',
       component: MainLayout,
       meta: { requiresAuth: true },
-      children: [
-        {
-          path: 'reports',
-          name: 'reports',
-          meta: { permission: ['عرض الفواتير', 'عرض السندات'] },
-          component: () => import('../pages/ReportsView.vue'),
-        },
-        {
-          path: 'categories',
-          name: 'categories',
-          meta: { permission: 'عرض الأصناف' },
-          component: () => import('../pages/CategoriesView.vue'),
-        },
-        {
-          path: 'items',
-          name: 'items',
-          meta: { permission: 'عرض المواد' },
-          component: () => import('../pages/ItemsView.vue'),
-        },
-        {
-          path: 'currencies',
-          name: 'currencies',
-          meta: { permission: 'عرض العملات' },
-          component: () => import('../pages/CurrenciesView.vue'),
-        },
-        {
-          path: 'accounts',
-          name: 'accounts',
-          meta: { permission: 'عرض شجرة الحسابات' },
-          component: () => import('../pages/AccountsView.vue'),
-        },
-        {
-          path: 'bills',
-          name: 'bills',
-          meta: { permission: 'عرض الفواتير' },
-          component: () => import('../pages/BillsView.vue'),
-        },
-        {
-          path: 'vouchers',
-          name: 'vouchers',
-          meta: { permission: 'عرض السندات' },
-          component: () => import('../pages/VouchersView.vue'),
-        },
-        {
-          path: 'employees',
-          name: 'employees',
-          meta: { permission: 'عرض الموظفين' },
-          component: () => import('../pages/EmployeesView.vue'),
-        },
-        {
-          path: 'groups',
-          name: 'groups',
-          meta: { permission: 'عرض المجموعات' },
-          component: () => import('../pages/GroupsView.vue'),
-        },
-      ],
+      children: sidebarPages,
     },
   ],
 })
@@ -97,8 +43,6 @@ router.beforeEach(async to => {
 
   if (hasPermission(to.meta.permission)) return true
 
-  const firstPage = router.getRoutes().find(route => hasPermission(route.meta.permission))
-  if (firstPage) return firstPage.path
-  return to.name === 'home' ? true : { name: 'home' }
+  return to.name === firstPage.value ? true : { name: firstPage.value }
 })
 export default router

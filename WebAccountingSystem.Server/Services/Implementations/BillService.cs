@@ -3,13 +3,11 @@ using AccountingSystem.Entities;
 using AccountingSystem.Exceptions.NotFound;
 using AccountingSystem.Repositories.Interfaces;
 using AccountingSystem.Services.Interfaces;
-using Data.Repositories.Interfaces;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Linq.Expressions;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using WebAccountingSystem.Server.DTOs;
@@ -100,48 +98,16 @@ namespace AccountingSystem.Services.Implementations
         {
             _logger.LogDebug("BillService: GetAllBillsAsync started.");
 
-            var bills = await _unitOfWork.Repository<Bill>()
-                .NoTrackingSelect()
-                .OrderByDescending(b => b.Date)
-                .Select(b => new BillDto
-                {
-                    Id = b.Id,
-                    CreatedUserId = b.CreatedById ?? Guid.Empty,
-                    BillNumber = b.BillNumber,
-                    BillType = b.BillType,
-                    AccountTreeGuid = b.AccountTreeGuid,
-                    CurrencyGuid = b.CurrencyGuid,
-                    CurrencyEqualValue = b.CurrencyEqualValue,
-                    Date = b.Date,
-                    Notes = b.Notes,
-                    AccountTree = new AccountsTreeDto
-                    {
-                        Id = b.AccountTree.Id,
-                        CreatedUserId = b.AccountTree.CreatedById ?? Guid.Empty,
-                        AccountCode = b.AccountTree.AccountCode,
-                        AccountName = b.AccountTree.AccountName
-                    },
-                    Currency = new CurrencyDto
-                    {
-                        Id = b.Currency.Id,
-                        CreatedUserId = b.Currency.CreatedById ?? Guid.Empty,
-                        CurrencyName = b.Currency.CurrencyName,
-                        CurrencySymbol = b.Currency.CurrencySymbol
-                    }
-                })
-                .ToListAsync(cancellationToken);
+            var query = _unitOfWork.Repository<Bill>().NoTrackingSelect().OrderByDescending(b => b.Date);
+            var bills = await BillHeaders(query).ToListAsync(cancellationToken);
 
             _logger.LogInfo($"BillService: Retrieved {bills.Count} bills successfully.");
             return bills;
         }
 
-        public async Task<BillDto> GetBillByIdAsync(Guid id, CancellationToken cancellationToken = default)
+        private static IQueryable<BillDto> BillHeaders(IQueryable<Bill> query)
         {
-            _logger.LogDebug($"BillService: GetBillByIdAsync started for bill ID {id}.");
-
-            var bill = await _unitOfWork.Repository<Bill>()
-                .NoTrackingSelect()
-                .Where(b => b.Id == id)
+            return query
                 .Select(b => new BillDto
                 {
                     Id = b.Id,
@@ -167,73 +133,73 @@ namespace AccountingSystem.Services.Implementations
                         CurrencyName = b.Currency.CurrencyName,
                         CurrencySymbol = b.Currency.CurrencySymbol
                     }
-                })
-                .FirstOrDefaultAsync(cancellationToken);
+                });
+        }
 
+        private async Task<BillDto?> GetBillDetailsAsync(IQueryable<Bill> query, CancellationToken cancellationToken)
+        {
+            var bill = await BillHeaders(query).FirstOrDefaultAsync(cancellationToken);
+            if (bill == null) return null;
+
+            bill.BillItems = await GetBillItemsAsync(bill.Id, cancellationToken);
+            bill.TotalAmount = bill.BillItems.Sum(line => line.Qty * line.Price);
+            return bill;
+        }
+
+        public async Task<BillDto> GetBillByIdAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            var query = _unitOfWork.Repository<Bill>().NoTrackingSelect().Where(b => b.Id == id);
+            var bill = await GetBillDetailsAsync(query, cancellationToken);
             if (bill == null)
             {
                 _logger.LogWarn($"BillService: Bill with ID {id} was not found.");
                 throw new BillNotFoundException(id);
             }
 
-            bill.BillItems = await GetBillItemsAsync(id, cancellationToken);
-
             _logger.LogInfo($"BillService: Bill with ID {id} retrieved successfully.");
             return bill;
         }
 
-        public async Task<BillDto> GetBillByNumberAsync(int billNumber, CancellationToken cancellationToken = default)
+        public Task<BillDto?> GetBillByNumberAsync(int billNumber, CancellationToken cancellationToken = default)
         {
-            _logger.LogDebug($"BillService: GetBillByNumberAsync started for bill number {billNumber}.");
-
             if (billNumber <= 0)
-            {
-                _logger.LogWarn($"BillService: Invalid bill number {billNumber} supplied for lookup.");
                 throw new ArgumentException("رقم الفاتورة مطلوب.", nameof(billNumber));
-            }
 
-            var bill = await _unitOfWork.Repository<Bill>()
-                .NoTrackingSelect()
-                .Where(b => b.BillNumber == billNumber)
-                .OrderByDescending(b => b.Date)
-                .Select(b => new BillDto
-                {
-                    Id = b.Id,
-                    CreatedUserId = b.CreatedById ?? Guid.Empty,
-                    BillNumber = b.BillNumber,
-                    BillType = b.BillType,
-                    AccountTreeGuid = b.AccountTreeGuid,
-                    CurrencyGuid = b.CurrencyGuid,
-                    CurrencyEqualValue = b.CurrencyEqualValue,
-                    Date = b.Date,
-                    Notes = b.Notes,
-                    AccountTree = new AccountsTreeDto
-                    {
-                        Id = b.AccountTree.Id,
-                        CreatedUserId = b.AccountTree.CreatedById ?? Guid.Empty,
-                        AccountCode = b.AccountTree.AccountCode,
-                        AccountName = b.AccountTree.AccountName
-                    },
-                    Currency = new CurrencyDto
-                    {
-                        Id = b.Currency.Id,
-                        CreatedUserId = b.Currency.CreatedById ?? Guid.Empty,
-                        CurrencyName = b.Currency.CurrencyName,
-                        CurrencySymbol = b.Currency.CurrencySymbol
-                    }
-                })
+            var query = _unitOfWork.Repository<Bill>().NoTrackingSelect().Where(b => b.BillNumber == billNumber);
+            return GetBillDetailsAsync(query, cancellationToken);
+        }
+
+        public async Task<BillDto?> BrowseBillsAsync(Guid? currentId, bool next, CancellationToken cancellationToken = default)
+        {
+            var bills = _unitOfWork.Repository<Bill>().NoTrackingSelect();
+            var positions = bills.Select(b => new
+            {
+                Bill = b,
+                Created = b.CreatedAt ?? DateTime.MinValue,
+                b.BillNumber
+            });
+
+            var current = currentId == null ? null : await positions
+                .Where(p => p.Bill.Id == currentId)
+                .Select(p => new { p.Created, p.BillNumber })
                 .FirstOrDefaultAsync(cancellationToken);
 
-            if (bill == null)
+            if (current == null)
             {
-                _logger.LogWarn($"BillService: Bill with number {billNumber} was not found.");
-                return null;
+                var latest = bills.OrderByDescending(b => b.CreatedAt).ThenByDescending(b => b.BillNumber);
+                return await GetBillDetailsAsync(latest, cancellationToken);
             }
 
-            bill.BillItems = await GetBillItemsAsync(bill.Id, cancellationToken);
+            // Put the wrapped portion last so the opposite end is selected only at the boundary.
+            var ordered = next
+                ? positions.OrderBy(p => p.Created < current.Created ||
+                    (p.Created == current.Created && p.BillNumber <= current.BillNumber))
+                    .ThenBy(p => p.Created).ThenBy(p => p.BillNumber)
+                : positions.OrderBy(p => p.Created > current.Created ||
+                    (p.Created == current.Created && p.BillNumber >= current.BillNumber))
+                    .ThenByDescending(p => p.Created).ThenByDescending(p => p.BillNumber);
 
-            _logger.LogInfo($"BillService: Bill with number {billNumber} (ID {bill.Id}) retrieved successfully.");
-            return bill;
+            return await GetBillDetailsAsync(ordered.Select(p => p.Bill), cancellationToken);
         }
 
         private async Task<List<BillItemDto>> GetBillItemsAsync(Guid billId, CancellationToken cancellationToken = default)
@@ -257,13 +223,30 @@ namespace AccountingSystem.Services.Implementations
                         Id = bi.Item.Id,
                         CreatedUserId = bi.Item.CreatedById ?? Guid.Empty,
                         Name = bi.Item.Name,
-                        Barcode = bi.Item.Barcode
+                        Barcode = bi.Item.Barcode,
+                        StockQuantity = bi.Item.BillItems
+                            .Where(line => !line.IsDeleted && !line.Bill.IsDeleted)
+                            .Sum(line => line.Bill.BillType == BillType.In ? line.Qty :
+                                         line.Bill.BillType == BillType.Out ? -line.Qty : 0)
                     }
                 })
                 .ToListAsync(cancellationToken);
 
             _logger.LogDebug($"BillService: Retrieved {billItems.Count} items for bill ID {billId}.");
             return billItems;
+        }
+
+        public async Task<int> GetNextBillNumberAsync(CancellationToken cancellationToken = default)
+        {
+            var lastNumber = await _unitOfWork.Repository<Bill>()
+                .NoTrackingSelect()
+                .Where(b => b.BillNumber > 0)
+                .MaxAsync(b => (int?)b.BillNumber, cancellationToken) ?? 0;
+
+            if (lastNumber == int.MaxValue)
+                throw new ConflictException("بلغ ترقيم الفواتير الحد الأقصى. أدخل رقمًا متاحًا يدويًا.");
+
+            return lastNumber + 1;
         }
 
         public async Task<BillDto> CreateBillAsync(CreateBillDto model)
@@ -288,9 +271,9 @@ namespace AccountingSystem.Services.Implementations
             var cancellationToken = model.CancellationToken;
 
             await _currencyService.EnsureExactlyOneMainCurrencyAsync("إضافة الفاتورة", cancellationToken);
-            await ValidateStockAsync(model.BillItems.Select(i => (i.ItemGuid,
-                                     GetStockEffect(model.BillType, i.Qty))),
-                                     cancellationToken);
+            await ValidateStockAsync(
+                model.BillItems.Select(i => (i.ItemGuid, GetStockEffect(model.BillType, i.Qty))),
+                cancellationToken);
             var currency = await _unitOfWork.Repository<Currency>()
                 .NoTrackingSelect()
                 .FirstOrDefaultAsync(c => c.Id == model.CurrencyGuid, cancellationToken);
@@ -301,26 +284,15 @@ namespace AccountingSystem.Services.Implementations
                 throw new CurrencyNotFoundException(model.CurrencyGuid);
             }
 
-            if (currency.CurrencyEqual <= 0)
-            {
-                _logger.LogWarn($"BillService: Currency with ID {currency.Id} has an invalid conversion value of {currency.CurrencyEqual}.");
-                throw new InvalidOperationException("قيمة تحويل العملة يجب أن تكون أكبر من صفر");
-            }
-
-            var lastBillNumber = await _unitOfWork.Repository<Bill>()
-                .NoTrackingSelect()
-                .Where(b => b.BillNumber >= 1)
-                .OrderByDescending(b => b.BillNumber)
-                .Select(b => (int?)b.BillNumber)
-                .FirstOrDefaultAsync(cancellationToken);
+            await _unitOfWork.ValidateActiveLeafAsync(model.AccountTreeGuid, cancellationToken);
 
             var bill = new Bill
             {
-                BillNumber = (lastBillNumber ?? 0) + 1,
+                BillNumber = model.BillNumber ?? await GetNextBillNumberAsync(cancellationToken),
                 BillType = model.BillType,
                 AccountTreeGuid = model.AccountTreeGuid,
                 CurrencyGuid = model.CurrencyGuid,
-                CurrencyEqualValue = currency.CurrencyEqual,
+                CurrencyEqualValue = model.CurrencyEqualValue,
                 Date = model.Date,
                 Notes = model.Notes
             };
@@ -339,7 +311,7 @@ namespace AccountingSystem.Services.Implementations
                 }, cancellationToken);
             }
 
-            var created = await _unitOfWork.SaveChangesAsync(cancellationToken) > 0;
+            var created = await SaveBillAsync(cancellationToken) > 0;
 
             if (created)
             {
@@ -384,23 +356,14 @@ namespace AccountingSystem.Services.Implementations
                 throw new BillNotFoundException(id);
             }
 
-            if (model.CurrencyEqualValue <= 0)
-            {
-                _logger.LogWarn($"BillService: Bill with ID {id} cannot be updated because the exchange rate is {model.CurrencyEqualValue}.");
-                throw new InvalidOperationException("سعر الصرف يجب أن يكون أكبر من صفر");
-            }
-            var oldEffects = bill.BillItems.Where(i => !i.IsDeleted)
-                .Select(i => (i.ItemGuid,-GetStockEffect(bill.BillType, i.Qty)));
-
+            var existingItems = bill.BillItems.Where(i => !i.IsDeleted).ToList();
+            var oldEffects = existingItems
+                .Select(i => (i.ItemGuid, -GetStockEffect(bill.BillType, i.Qty)));
             var newEffects = model.BillItems
-                .Select(i => (
-                    i.ItemGuid,
-                    GetStockEffect(model.BillType, i.Qty)
-                ));
+                .Select(i => (i.ItemGuid, GetStockEffect(model.BillType, i.Qty)));
 
-            await ValidateStockAsync(
-                oldEffects.Concat(newEffects),
-                cancellationToken);
+            await ValidateStockAsync(oldEffects.Concat(newEffects), cancellationToken);
+            await _unitOfWork.ValidateActiveLeafAsync(model.AccountTreeGuid, cancellationToken);
             bill.BillNumber = model.BillNumber;
             bill.BillType = model.BillType;
             bill.AccountTreeGuid = model.AccountTreeGuid;
@@ -408,10 +371,6 @@ namespace AccountingSystem.Services.Implementations
             bill.CurrencyEqualValue = model.CurrencyEqualValue;
             bill.Date = model.Date;
             bill.Notes = model.Notes;
-
-            var existingItems = bill.BillItems
-                .Where(bi => !bi.IsDeleted)
-                .ToList();
 
             var incomingIds = new HashSet<Guid>(
                 model.BillItems
@@ -458,10 +417,24 @@ namespace AccountingSystem.Services.Implementations
 
             _unitOfWork.Repository<Bill>().Update(bill);
 
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await SaveBillAsync(cancellationToken);
 
             _logger.LogInfo($"BillService: Bill with ID {bill.Id} updated successfully.");
             return await GetBillByIdAsync(bill.Id, cancellationToken);
+        }
+
+        private async Task<int> SaveBillAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await _unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex) when (
+                ex.InnerException is SqlException { Number: 2601 or 2627 } sql &&
+                sql.Message.Contains("IX_Bills_BillNumber_IsDeleted_DeletedAt"))
+            {
+                throw new ConflictException("رقم الفاتورة مستخدم بالفعل. اختر رقمًا آخر.");
+            }
         }
 
         public async Task<BillDto> DeleteBillAsync(Guid modelId, CancellationToken cancellationToken = default)
@@ -478,7 +451,11 @@ namespace AccountingSystem.Services.Implementations
                 _logger.LogWarn($"BillService: Bill with ID {modelId} was not found for deletion.");
                 throw new BillNotFoundException(modelId);
             }
-
+            await ValidateStockAsync(
+            bill.BillItems
+                .Where(i => !i.IsDeleted)
+                .Select(i => (i.ItemGuid, -GetStockEffect(bill.BillType, i.Qty)))
+                ,cancellationToken);
             foreach (var item in bill.BillItems.ToList())
             {
                 _logger.LogDebug($"BillService: Deleting item with ID {item.Id} from bill ID {modelId}.");
@@ -502,7 +479,8 @@ namespace AccountingSystem.Services.Implementations
 
             return deletedBill;
         }
-        private int GetStockEffect(string type, int qty)
+
+        private static int GetStockEffect(string type, int qty)
         {
             return type switch
             {
@@ -512,43 +490,42 @@ namespace AccountingSystem.Services.Implementations
             };
         }
 
-        internal static readonly Expression<Func<BillItem, int>> StockMovement = line =>
-            line.IsDeleted || line.Bill.IsDeleted ? 0 :
-            line.Bill.BillType == BillType.In ? line.Qty :
-            line.Bill.BillType == BillType.Out ? -line.Qty : 0;
-
-        private Task<int> GetStockQuantityAsync(Guid itemGuid, CancellationToken cancellationToken)
-        {
-            return _unitOfWork.Repository<BillItem>()
-                .NoTrackingSelect()
-                .Where(line => line.ItemGuid == itemGuid)
-                .SumAsync(StockMovement, cancellationToken);
-        }
         private async Task ValidateStockAsync(
-      IEnumerable<(Guid ItemGuid, int Delta)> changes,
-      CancellationToken cancellationToken)
+            IEnumerable<(Guid ItemGuid, int Delta)> changes,
+            CancellationToken cancellationToken)
         {
-            foreach (var change in changes)
-            {
-                if (change.Delta >= 0)
-                    continue;
+            var deductions = changes.GroupBy(change => change.ItemGuid)
+                .Select(group => new { ItemGuid = group.Key, Qty = -group.Sum(change => (long)change.Delta) })
+                .Where(change => change.Qty > 0)
+                .ToList();
 
-                var available = await GetStockQuantityAsync(
-                    change.ItemGuid,
-                    cancellationToken);
+            if (deductions.Count == 0) return;
 
-                if (available + change.Delta < 0)
+            var ids = deductions.Select(change => change.ItemGuid).ToArray();
+            var stock = await _unitOfWork.Repository<Item>().NoTrackingSelect()
+                .Where(item => ids.Contains(item.Id))
+                .Select(item => new
                 {
-                    var item = await _unitOfWork.Repository<Item>()
-                        .NoTrackingSelect()
-                        .FirstOrDefaultAsync(
-                            i => i.Id == change.ItemGuid,
-                            cancellationToken);
+                    item.Id,
+                    item.Name,
+                    StockQuantity = item.BillItems
+                        .Where(line => !line.IsDeleted && !line.Bill.IsDeleted)
+                        .Sum(line => line.Bill.BillType == BillType.In ? line.Qty :
+                                     line.Bill.BillType == BillType.Out ? -line.Qty : 0)
+                })
+                .ToDictionaryAsync(item => item.Id, cancellationToken);
 
+            foreach (var change in deductions)
+            {
+                if (!stock.TryGetValue(change.ItemGuid, out var item))
+                    throw new ItemNotFoundException(change.ItemGuid);
+
+                if (item.StockQuantity < change.Qty)
+                {
                     throw new ConflictException(
-                        $"المخزون غير كافٍ للمادة ({item?.Name}). " +
-                        $"المتوفر: {available}، " +
-                        $"المطلوب خصمه: {-change.Delta}.");
+                        $"المخزون غير كافٍ للمادة ({item.Name}). " +
+                        $"المتوفر: {item.StockQuantity}، " +
+                        $"المطلوب خصمه: {change.Qty}.");
                 }
             }
         }

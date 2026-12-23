@@ -2,7 +2,6 @@
 using AccountingSystem.DTOs;
 using AccountingSystem.Entities;
 using AccountingSystem.Exceptions.NotFound;
-using AccountingSystem.Repositories.Implementations;
 using AccountingSystem.Repositories.Interfaces;
 using AccountingSystem.Services.Interfaces;
 using Microsoft.Data.SqlClient;
@@ -35,30 +34,36 @@ namespace AccountingSystem.Services.Implementations
             _logger = logger;
         }
 
+        private IQueryable<ItemDto> ItemsWithStock(bool includeCategory = true) =>
+            from item in _unitOfWork.Repository<Item>().NoTrackingSelect()
+            select new ItemDto
+            {
+                Id = item.Id,
+                CreatedUserId = item.CreatedById ?? Guid.Empty,
+                Name = item.Name,
+                Barcode = item.Barcode,
+                Price = item.Price,
+                StockQuantity = item.BillItems
+                    .Where(line => !line.IsDeleted && !line.Bill.IsDeleted)
+                    .Sum(line => line.Bill.BillType == BillType.In ? line.Qty :
+                                 line.Bill.BillType == BillType.Out ? -line.Qty : 0),
+                IsActive = item.IsActive,
+                Notes = item.Notes,
+                CategoryGuid = item.CategoryGuid,
+                Category = includeCategory ? new CategoryDto
+                {
+                    Id = item.Category.Id,
+                    CreatedUserId = item.Category.CreatedById ?? Guid.Empty,
+                    Name = item.Category.Name,
+                    IsActive = item.Category.IsActive
+                } : null!
+            };
+
         public async Task<List<ItemDto>> GetAllItemsAsync(CancellationToken cancellationToken = default)
         {
             _logger.LogDebug("ItemService: GetAllItemsAsync started.");
 
-            var items = await _unitOfWork.Repository<Item>()
-                .NoTrackingSelect()
-                .Select(i => new ItemDto
-                {
-                    Id = i.Id,
-                    CreatedUserId = i.CreatedById ?? Guid.Empty,
-                    Name = i.Name,
-                    Barcode = i.Barcode,
-                    Price = i.Price,
-                    IsActive = i.IsActive,
-                    Notes = i.Notes,
-                    Category = new CategoryDto
-                    {
-                        Id = i.Category.Id,
-                        CreatedUserId = i.Category.CreatedById ?? Guid.Empty,
-                        Name = i.Category.Name,
-                        IsActive = i.Category.IsActive
-                    },
-                })
-                .ToListAsync(cancellationToken);
+            var items = await ItemsWithStock().ToListAsync(cancellationToken);
 
             _logger.LogInfo($"ItemService: Retrieved {items.Count} items successfully.");
             return items;
@@ -66,7 +71,7 @@ namespace AccountingSystem.Services.Implementations
 
         public Task<PagedResultDto<ItemDto, ItemFilterDto>> GetPagedItemsAsync(ItemFilterDto filter)
         {
-            var items = _unitOfWork.Repository<Item>().NoTrackingSelect();
+            var items = ItemsWithStock();
 
             if (filter.Search?.Trim() is { Length: > 0 } search)
             {
@@ -107,45 +112,15 @@ namespace AccountingSystem.Services.Implementations
                 _ => items.OrderBy(item => item.Name)
             };
 
-            return orderedItems.ThenBy(item => item.Id).ToPagedResultAsync(filter, item => new ItemDto
-            {
-                Id = item.Id,
-                CreatedUserId = item.CreatedById ?? Guid.Empty,
-                Name = item.Name,
-                Barcode = item.Barcode,
-                Price = item.Price,
-                StockQuantity = item.BillItems.AsQueryable().Sum(BillService.StockMovement),
-                IsActive = item.IsActive,
-                Notes = item.Notes,
-                Category = new CategoryDto
-                {
-                    Id = item.Category.Id,
-                    CreatedUserId = item.Category.CreatedById ?? Guid.Empty,
-                    Name = item.Category.Name,
-                    IsActive = item.Category.IsActive
-                }
-            });
+            return orderedItems.ThenBy(item => item.Id).ToPagedResultAsync(filter, item => item);
         }
 
         public async Task<ItemDto> GetItemByIdAsync(Guid id, CancellationToken cancellationToken = default)
         {
             _logger.LogDebug($"ItemService: GetItemByIdAsync started for item ID {id}.");
 
-            var item = await _unitOfWork.Repository<Item>()
-                .NoTrackingSelect()
-                .Where(i => i.Id == id)
-                .Select(i => new ItemDto
-                {
-                    Id = i.Id,
-                    CreatedUserId = i.CreatedById ?? Guid.Empty,
-                    Name = i.Name,
-                    Barcode = i.Barcode,
-                    Price = i.Price,
-                    IsActive = i.IsActive,
-                    Notes = i.Notes,
-                    CategoryGuid = i.CategoryGuid
-                })
-                .FirstOrDefaultAsync(cancellationToken);
+            var item = await ItemsWithStock(includeCategory: false)
+                .FirstOrDefaultAsync(i => i.Id == id, cancellationToken);
 
             if (item == null)
             {
@@ -300,18 +275,6 @@ namespace AccountingSystem.Services.Implementations
                 throw new ItemNotFoundException(modelId);
             }
 
-            // التحقق من ارتباط المادة بأي بند فاتورة.
-            var isUsedInBills = await _unitOfWork.Repository<BillItem>()
-                .NoTrackingSelect()
-                .AnyAsync(bi => bi.ItemGuid == modelId, cancellationToken);
-
-            if (isUsedInBills)
-            {
-                _logger.LogWarn($"ItemService: Item with ID {modelId} cannot be deleted because it is used in one or more bills.");
-                throw new InvalidOperationException(
-                    "لا يمكن حذف المادة لأنها مرتبطة بفاتورة أو أكثر.");
-            }
-
             var deletedItem = await GetItemByIdAsync(modelId, cancellationToken);
 
             _unitOfWork.Repository<Item>().Delete(item);
@@ -326,7 +289,6 @@ namespace AccountingSystem.Services.Implementations
             {
                 _logger.LogWarn($"ItemService: Item with ID {modelId} was not deleted because no changes were saved.");
             }
-
             return deletedItem;
         }
     }

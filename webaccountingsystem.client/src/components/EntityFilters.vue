@@ -84,8 +84,7 @@ function clearFilters() {
           density="compact"
           variant="outlined"
           clearable
-          hide-details="auto"
-        />
+          hide-details="auto" />
       </v-col>
       <v-col cols="12" md="auto" class="d-flex flex-wrap ga-2">
         <v-btn type="button" color="secondary" rounded="lg" variant="text" @click="clearFilters">

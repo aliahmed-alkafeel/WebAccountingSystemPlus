@@ -1,6 +1,10 @@
 import type { RuleGroup } from './aliases'
 
 export const billRules = {
+  billNumber: [
+    '$required', '$integer', '$positive',
+    (value: unknown) => Number(value) <= 2147483647 || 'يجب ألا يتجاوز رقم الفاتورة 2147483647.',
+  ],
   billType: ['$required'],
   date: ['$required'],
   accountTreeGuid: ['$required', '$notEmptyGuid'],

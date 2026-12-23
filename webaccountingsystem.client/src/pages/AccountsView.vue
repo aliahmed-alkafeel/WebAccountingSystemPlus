@@ -104,7 +104,46 @@ watch([
     controller.abort()
   })
 })
+watch(
+  () => form.data.parentGuid,
+  async (parentGuid, _, onCleanup) => {
+    if (form.mode !== 'insert' || !form.formOpen) return
 
+    form.data.accountCode = ''
+
+    if (!parentGuid) return
+
+    const parent = parents.value.find(item => item.id === parentGuid)
+    if (!parent) return
+
+    const controller = new AbortController()
+    onCleanup(() => controller.abort())
+
+      const { data } = await api.get<PagedResponse<Parent>>('/api/accounts/GetPaged', {
+        params: {
+          parentGuid,
+          page: 1,
+          pageSize: -1,
+        },
+        signal: controller.signal,
+      })
+
+      if (controller.signal.aborted || !form.formOpen) return
+
+      const prefix = parent.accountCode
+
+      const numbers = data.items
+        .filter(item => item.accountCode.startsWith(prefix))
+        .map(item => Number(item.accountCode.slice(prefix.length)))
+        .filter(number => Number.isInteger(number) && number > 0)
+
+      const nextNumber = Math.max(0, ...numbers) + 1
+
+      if (nextNumber > 99) return
+
+      form.data.accountCode = prefix + String(nextNumber).padStart(2, '0')
+  }
+)
 const query = ref<ListQuery>({})
 const filters: ListFilter[] = [
   { key: 'isActive', label: 'الحالة', type: 'boolean', trueLabel: 'فعّال', falseLabel: 'غير فعّال' },
@@ -138,19 +177,14 @@ const columns: Column[] = [
       :endpoint="form.endpoint"
       :data="form.data"
       @saved="saved"
+      @inserted="form.reset(); parentSearch = ''"
     >
-      <v-text-field
-        class="half"
-        v-model="form.data.accountCode"
-        label="رمز الحساب"
-        :rules="accountRules.accountCode"
-      />
+
       <v-text-field
         class="half"
         v-model="form.data.accountName"
         label="اسم الحساب"
-        :rules="accountRules.accountName"
-      />
+        :rules="accountRules.accountName" />
       <v-autocomplete
         v-if="hasPermission('عرض شجرة الحسابات')"
         class="half"
@@ -167,6 +201,12 @@ const columns: Column[] = [
         clearable
         :rules="accountRules.parentGuid"
       />
+            <v-text-field
+        class="half"
+        v-model="form.data.accountCode"
+        label="رمز الحساب"
+        :rules="accountRules.accountCode"
+      />
       <v-checkbox class="half" v-model="form.data.isActive" label="فعّال" hide-details />
       <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="accountRules.notes" />
     </EntityForm>
@@ -180,6 +220,7 @@ const columns: Column[] = [
     />
     <EntityFilters search-label="رمز الحساب أو اسمه" :filters="filters" @apply="query = $event" />
     <EntityList
+      :form="form"
       :can-manage="hasPermission('إدارة شجرة الحسابات')"
       ref="list"
       endpoint="/api/accounts/GetPaged"
@@ -188,8 +229,8 @@ const columns: Column[] = [
       disable-pagination
       :tree="tree"
       @edit="editAccount"
-      @delete="confirmDelete"
-    >
+      @delete="confirmDelete">
+
       <template #[`item.accountCode`]="{ item }">
         <div class="account-code" :style="{ '--indent': `${item.depth}rem` }">
           <v-btn
@@ -212,6 +253,11 @@ const columns: Column[] = [
           />
           <span class="code-value">{{ item.accountCode }}</span>
         </div>
+      </template>
+      <template #[`item.isLeaf`]="{ item, value }">
+        <v-chip :color="item.isLeaf ? 'info' : 'primary'" size="small" variant="tonal">
+          {{ value }}
+        </v-chip>
       </template>
     </EntityList>
   </section>

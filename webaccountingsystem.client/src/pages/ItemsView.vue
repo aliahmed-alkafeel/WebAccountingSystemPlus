@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref, useTemplateRef } from 'vue'
+import { computed, reactive, ref, useTemplateRef } from 'vue'
 import AppHeader from '../components/shared/AppHeader.vue'
 import EntityForm from '../components/shared/EntityForm.vue'
 import DeleteEntity from '../components/shared/DeleteEntity.vue'
@@ -8,11 +8,12 @@ import { hasPermission } from '@/services/permissionService'
 import { useEntityOptions } from '@/composables/useEntityOptions'
 import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
 import EntityList, { type Row } from '../components/EntityList.vue'
+import { formatStatus } from '../components/entityListFormat'
 import { itemRules } from '@/validators/items'
 import { filterRules } from '@/validators/filters'
 
 const list = useTemplateRef('list')
-const categories = useEntityOptions('/api/categories', 'عرض الأصناف')
+const categories = useEntityOptions<{ id: string; name: string; isActive: boolean }>('/api/categories', 'عرض الأصناف')
 const form = reactive(useEntityForm('/api/items', () => ({
   name: '',
   barcode: '',
@@ -21,6 +22,14 @@ const form = reactive(useEntityForm('/api/items', () => ({
   isActive: true,
   notes: '',
 })))
+
+const activeCategories = computed(() =>
+  categories.options.items.filter(category => category.isActive)
+)
+
+const selectedCategory = computed(() =>
+  activeCategories.value.find(category => category.id === form.data.categoryGuid)
+)
 
 function editItem(row: Row) {
   const category = row.category as { id: string } | null
@@ -47,13 +56,9 @@ const columns = [
     headerProps: { class: 'price-heading' },
   },
   { key: 'stockQuantity', title: 'المخزون', width: 10, sortable: false },
-  { key: 'isActive', title: 'الحالة', width: 12 },
+  { key: 'isActive', title: 'الحالة', width: 12, value: (row: Row) => formatStatus(row.isActive) },
   { key: 'notes', title: 'الملاحظات', sortable: false },
 ]
-
-function itemRowProps({ item }: { item: Row }) {
-  return item.isActive === false ? { class: 'inactive-row' } : {}
-}
 </script>
 
 <template>
@@ -67,6 +72,7 @@ function itemRowProps({ item }: { item: Row }) {
       :endpoint="form.endpoint"
       :data="form.data"
       @open="categories.load"
+      @inserted="form.reset"
       @saved="list?.reload()"
     >
       <v-text-field
@@ -86,11 +92,13 @@ function itemRowProps({ item }: { item: Row }) {
       />
       <v-autocomplete
         class="half"
-        v-model="form.data.categoryGuid"
+        :model-value="selectedCategory?.id ?? null"
         v-bind="categories.options"
+        :items="activeCategories"
         item-title="name"
         label="الصنف"
         :rules="itemRules.categoryGuid"
+        @update:model-value="form.data.categoryGuid = $event"
       />
       <v-text-field
         class="half"
@@ -113,24 +121,19 @@ function itemRowProps({ item }: { item: Row }) {
     />
     <EntityFilters search-label="اسم المادة أو الباركود" :filters="filters" @apply="query = $event" />
 <EntityList
+  :form="form"
   :can-manage="hasPermission('إدارة المواد')"
   ref="list"
   class="items-table"
   endpoint="/api/items/GetPaged"
   :columns="columns"
   :query="query"
-  :row-props="itemRowProps"
   @edit="editItem"
   @delete="row => form.confirmDelete(row.id, row.name)"
 >
 
-  <template #item.barcode="{ value }">
+  <template #[`item.barcode`]="{ value }">
     <bdi dir="ltr">{{ value }}</bdi>
-  </template>
-  <template #item.isActive="{ value }">
-    <v-chip :color="value === true ? 'success' : 'secondary'" size="small">
-      {{ value === true ? 'فعّال' : 'غير فعّال' }}
-    </v-chip>
   </template>
 </EntityList>
   </section>

@@ -14,7 +14,7 @@ const props = defineProps<{
   data: object
 }>()
 
-const emit = defineEmits<{ open: []; saved: [] }>()
+const emit = defineEmits<{ open: []; saved: []; inserted: [] }>()
 const field = { color: 'primary', density: 'comfortable', variant: 'outlined', hideDetails: 'auto' }
 const defaults = {
   VTextField: field,
@@ -24,6 +24,7 @@ const defaults = {
   VCheckbox: { color: 'primary', density: 'compact' },
 }
 const saving = ref(false)
+const formKey = ref(0)
 
 watch(open, active => {
   if (active) emit('open')
@@ -38,6 +39,10 @@ async function save(event: SubmitEventPromise) {
     else await api.post(props.endpoint, props.data)
     toast.success(props.mode === 'edit' ? 'تم التعديل بنجاح.' : 'تمت الإضافة بنجاح.')
     emit('saved')
+    if (props.mode === 'insert') {
+      emit('inserted')
+      formKey.value++
+    }
   } catch (cause) {
     toast.error(entityError(cause, 'تعذّر الحفظ. حاول مرة أخرى.'))
   } finally {
@@ -48,7 +53,7 @@ async function save(event: SubmitEventPromise) {
 
 <template>
   <v-dialog v-model="open" max-width="520" persistent scrollable>
-    <v-form :disabled="saving" @submit.prevent="save">
+    <v-form :key="formKey" :disabled="saving" @submit.prevent="save">
       <v-card class="insert-card">
         <header class="insert-header">
           <v-avatar color="primary" rounded="lg" size="44">

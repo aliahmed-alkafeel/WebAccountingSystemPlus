@@ -28,7 +28,9 @@ namespace WebAccountingSystem.Server.Validators.Bills
                 .GreaterThan(0m).WithMessage("يجب أن يكون سعر الصرف أكبر من صفر.")
                 .PrecisionScale(18, 6, ignoreTrailingZeros: true).WithMessage("يجب ألا يتجاوز سعر الصرف 12 رقماً قبل الفاصلة و6 أرقام بعدها.");
 
-            RuleFor(x => x.BillItems).NotNull().WithMessage("قائمة بنود الفاتورة مطلوبة.");
+            RuleFor(x => x.BillItems)
+                .NotEmpty()
+                .WithMessage("يجب إضافة مادة واحدة على الأقل للفاتورة.");
 
             RuleFor(x => x.BillItems).Cascade(CascadeMode.Stop)
                 .NotNull().WithMessage("قائمة بنود الفاتورة مطلوبة.")

@@ -84,6 +84,7 @@ const columns: Column[] = [
       :endpoint="form.endpoint"
       :data="employeePayload"
       @open="groups.load"
+      @inserted="form.reset"
       @saved="list?.reload()"
     >
       <v-text-field
@@ -159,10 +160,17 @@ const columns: Column[] = [
     />
     <EntityFilters search-label="اسم الموظف أو اسم المستخدم" :filters="filters" @apply="query = $event" />
     <EntityList
+      :form="form"
       :can-manage="hasPermission('إدارة الموظفين')"
       ref="list" endpoint="/api/employees/GetPaged" :columns="columns" :query="query"
       @edit="editEmployee"
       @delete="row => form.confirmDelete(row.id, row.userName)"
-    />
+    >
+      <template #[`item.isActive`]="{ item, value }">
+        <v-chip :color="item.employeeEndingDate == null ? 'success' : 'error'" size="small" variant="tonal">
+          {{ value }}
+        </v-chip>
+      </template>
+    </EntityList>
   </section>
 </template>

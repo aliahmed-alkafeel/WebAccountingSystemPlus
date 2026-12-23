@@ -9,27 +9,33 @@ export function useEntityForm<T extends object>(baseUrl: string, makeData: () =>
   const id = ref('')
   const mode = computed(() => id.value ? 'edit' : 'insert')
   const endpoint = computed(() => id.value ? `${baseUrl}/${id.value}` : baseUrl)
+  let initialValues: Partial<T> | undefined
 
-  function insert() {
+  function reset() {
+    data.value = { ...makeData(), ...initialValues }
+  }
+
+  function insert(initial?: Partial<T>) {
     id.value = ''
-    data.value = makeData()
+    initialValues = initial
+    reset()
     formOpen.value = true
   }
 
-function edit(row: Row) {
-  if (!row.id) return
+  function edit(row: Row) {
+    if (!row.id) return
 
-  data.value = structuredClone(toRaw(row)) as T
-  id.value = String(row.id)
-  formOpen.value = true
-}
+    data.value = structuredClone(toRaw(row)) as T
+    id.value = String(row.id)
+    formOpen.value = true
+  }
 
-function confirmDelete(recordId: unknown, name: unknown) {
+  function confirmDelete(recordId: unknown, name: unknown) {
     if (!recordId) return
     id.value = String(recordId)
     recordName.value = String(name ?? '')
     deleteOpen.value = true
   }
 
-  return { data, id, formOpen, deleteOpen, mode, endpoint, recordName, insert, edit, confirmDelete }
+  return { data, id, formOpen, deleteOpen, mode, endpoint, recordName, insert, reset, edit, confirmDelete }
 }

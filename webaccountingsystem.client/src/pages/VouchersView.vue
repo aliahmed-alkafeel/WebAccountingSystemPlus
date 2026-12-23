@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref, useTemplateRef } from 'vue'
+import { computed, reactive, ref, useTemplateRef } from 'vue'
 import AppHeader from '../components/shared/AppHeader.vue'
 import EntityForm from '../components/shared/EntityForm.vue'
 import DeleteEntity from '../components/shared/DeleteEntity.vue'
@@ -14,9 +14,26 @@ import { voucherRules } from '@/validators/vouchers'
 import { filterRules } from '@/validators/filters'
 
 const list = useTemplateRef('list')
-const accounts = useEntityOptions('/api/accounts', 'عرض شجرة الحسابات')
-const currencies = useEntityOptions<{ id: string; currencyEqual: number }>('/api/currencies', 'عرض العملات')
+const accounts = useEntityOptions<{
+  id: string
+  accountName: string
+  isActive: boolean
+  isLeaf: boolean
+}>('/api/accounts', 'عرض شجرة الحسابات')
+const currencies = useEntityOptions<{
+  id: string
+  currencyEqual: number
+  isActive: boolean
+}>('/api/currencies', 'عرض العملات')
 const dates = useDate()
+
+const leafAccounts = computed(() =>
+  accounts.options.items.filter(account => account.isLeaf && account.isActive)
+)
+
+const activeCurrencies = computed(() =>
+  currencies.options.items.filter(currency => currency.isActive)
+)
 
 function newVoucher() {
   return {
@@ -46,8 +63,13 @@ function editVoucher(row: Row) {
   })
 }
 
+const selectedCurrency = computed(() =>
+  activeCurrencies.value.find(currency => currency.id === form.data.currencyGuid)
+)
+
 function selectCurrency(id: string | null) {
-  form.data.currencyEqualValue = currencies.options.items.find(c => c.id === id)?.currencyEqual ?? 1
+  form.data.currencyGuid = id
+  form.data.currencyEqualValue = selectedCurrency.value?.currencyEqual ?? 1
 }
 
 const query = ref<ListQuery>({})
@@ -81,6 +103,7 @@ const columns: Column[] = [
       :endpoint="form.endpoint"
       :data="form.data"
       @open="accounts.load(); currencies.load()"
+      @inserted="form.reset"
       @saved="list?.reload()"
     >
       <v-select
@@ -101,6 +124,7 @@ const columns: Column[] = [
         class="half"
         v-model="form.data.accountTreeGuid"
         v-bind="accounts.options"
+        :items="leafAccounts"
         item-title="accountName"
         label="الحساب"
         :rules="voucherRules.accountTreeGuid"
@@ -114,8 +138,9 @@ const columns: Column[] = [
       />
       <v-autocomplete
         class="half"
-        v-model="form.data.currencyGuid"
+        :model-value="selectedCurrency?.id ?? null"
         v-bind="currencies.options"
+        :items="activeCurrencies"
         item-title="currencyName"
         label="العملة"
         :rules="voucherRules.currencyGuid"
@@ -141,10 +166,17 @@ const columns: Column[] = [
     />
     <EntityFilters search-label="رقم السند أو اسم الحساب" :filters="filters" @apply="query = $event" />
     <EntityList
+      :form="form"
       :can-manage="hasPermission('إدارة السندات')"
       ref="list" endpoint="/api/vouchers/GetPaged" :columns="columns" :query="query"
       @edit="editVoucher"
       @delete="row => form.confirmDelete(row.id, row.voucherNumber)"
-    />
+    >
+      <template #[`item.voucherType`]="{ value }">
+        <v-chip :color="value === 'سند قبض' ? 'success' : 'error'" size="small" variant="tonal">
+          {{ value }}
+        </v-chip>
+      </template>
+    </EntityList>
   </section>
 </template>

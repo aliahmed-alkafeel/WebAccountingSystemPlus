@@ -5,6 +5,7 @@ import api from '@/services/api'
 import { logout } from '../../services/authService'
 import { claims, hasPermission } from '@/services/permissionService'
 import { useRouter } from 'vue-router'
+import { firstPage, visiblePages } from '@/router/sidebarPages'
 import { toast } from 'vue3-toastify'
 import ConfirmDialog from './ConfirmDialog.vue'
 
@@ -41,22 +42,6 @@ async function handleLogout() {
   }
 }
 
-const items = [
-  { title: 'التقارير', icon: 'mdi-chart-box-outline', to: { name: 'reports' } },
-  { title: 'الأصناف', icon: 'mdi-shape-outline', to: { name: 'categories' } },
-  { title: 'المواد', icon: 'mdi-package-variant-closed', to: { name: 'items' } },
-  { title: 'العملات', icon: 'mdi-currency-usd', to: { name: 'currencies' } },
-  { title: 'شجرة الحسابات', icon: 'mdi-file-tree-outline', to: { name: 'accounts' } },
-  { title: 'الفواتير', icon: 'mdi-receipt-text-outline', to: { name: 'bills' } },
-  { title: 'السندات', icon: 'mdi-file-document-outline', to: { name: 'vouchers' } },
-  { title: 'الموظفون', icon: 'mdi-account-tie-outline', to: { name: 'employees' } },
-  { title: 'المجموعات', icon: 'mdi-account-group-outline', to: { name: 'groups' } },
-  { title: 'تسجيل الخروج', icon: 'mdi-logout', onClick: () => { logoutOpen.value = true } },
-]
-const visibleItems = computed(() =>
-  items.filter(item => !item.to || hasPermission(router.resolve(item.to).meta.permission)),
-)
-
 function closeOnMobile() {
   if (mobile.value) drawer.value = false
 }
@@ -70,13 +55,13 @@ function closeOnMobile() {
       :aria-expanded="drawer"
       @click="drawer = !drawer"
     />
-    <v-app-bar-title v-if="mobile">
-      <span class="sidebar-brand">
+    <v-app-bar-title>
+      <RouterLink class="sidebar-brand" :to="{ name: firstPage }" aria-label="المحاسب، الصفحة الرئيسية" @click="closeOnMobile">
         <span class="sidebar-mark" aria-hidden="true">
           <v-icon icon="mdi-finance" size="24" />
         </span>
         <span class="sidebar-title">المحاسب</span>
-      </span>
+      </RouterLink>
     </v-app-bar-title>
   </v-app-bar>
 
@@ -96,12 +81,12 @@ function closeOnMobile() {
         class="d-flex ga-2 px-2 py-3"
         :class="collapsed ? 'flex-column align-center' : 'align-center justify-space-between'"
       >
-        <div class="sidebar-brand">
+        <RouterLink class="sidebar-brand" :to="{ name: firstPage }" aria-label="المحاسب، الصفحة الرئيسية">
           <span class="sidebar-mark" aria-hidden="true">
             <v-icon icon="mdi-finance" size="24" />
           </span>
           <span v-if="!collapsed" class="sidebar-title">المحاسب</span>
-        </div>
+        </RouterLink>
 
         <v-btn
           icon="mdi-menu"
@@ -121,15 +106,23 @@ function closeOnMobile() {
       density="compact"
     >
       <v-list-item
-        v-for="item in visibleItems"
-        :key="item.title"
+        v-for="page in visiblePages"
+        :key="page.name"
         class="sidebar-link"
         color="accent"
-        :prepend-icon="item.icon"
-        :title="collapsed ? undefined : item.title"
-        :aria-label="item.title"
-        :to="item.to"
-        @click="closeOnMobile(); item.onClick?.()"
+        :prepend-icon="page.meta.icon"
+        :title="collapsed ? undefined : page.meta.title"
+        :aria-label="page.meta.title"
+        :to="{ name: page.name }"
+        @click="closeOnMobile"
+      />
+      <v-list-item
+        class="sidebar-link"
+        color="accent"
+        prepend-icon="mdi-logout"
+        :title="collapsed ? undefined : 'تسجيل الخروج'"
+        aria-label="تسجيل الخروج"
+        @click="closeOnMobile(); logoutOpen = true"
       />
     </v-list>
 
@@ -168,12 +161,24 @@ function closeOnMobile() {
 </template>
 
 <style scoped>
-  .sidebar-brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.625rem;
-    vertical-align: middle;
-  }
+.sidebar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  vertical-align: middle;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 0.625rem;
+}
+
+.sidebar-brand:hover {
+  color: rgb(var(--v-theme-accent));
+}
+
+.sidebar-brand:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-accent));
+  outline-offset: 2px;
+}
 
 .sidebar-mark {
   display: inline-grid;
@@ -255,7 +260,8 @@ function closeOnMobile() {
 }
 
 .workspace-content {
-  padding: clamp(0.625rem, 2vw, 1.5rem);
+  --workspace-padding: clamp(0.625rem, 2vw, 1.5rem);
+  padding: var(--workspace-padding);
 }
 
 .workspace :deep(h1.text-h5) {

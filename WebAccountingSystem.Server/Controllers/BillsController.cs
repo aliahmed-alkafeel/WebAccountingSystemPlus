@@ -54,12 +54,31 @@ namespace AccountingSystem.Controllers
         }
 
         [Authorize(Roles = UserRole.AccessBills)]
-        [HttpGet("number/{billNumber:int}")]
+        [HttpGet("number/{billNumber:int:min(1)}")]
         public async Task<IActionResult> GetByNumber(
             [FromRoute] int billNumber,
             CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            var bill = await _billService.GetBillByNumberAsync(billNumber, cancellationToken);
+            return bill == null ? NotFound() : Ok(bill);
+        }
+
+        [Authorize(Roles = UserRole.AccessBills)]
+        [HttpGet("browse")]
+        public async Task<IActionResult> Browse(
+            [FromQuery] Guid? currentId,
+            [FromQuery] bool next,
+            CancellationToken cancellationToken)
+        {
+            var bill = await _billService.BrowseBillsAsync(currentId, next, cancellationToken);
+            return bill == null ? NoContent() : Ok(bill);
+        }
+
+        [Authorize(Roles = UserRole.ManageBills)]
+        [HttpGet("next-number")]
+        public async Task<IActionResult> GetNextNumber(CancellationToken cancellationToken)
+        {
+            return Ok(await _billService.GetNextBillNumberAsync(cancellationToken));
         }
 
         [Authorize(Roles = UserRole.ManageBills)]

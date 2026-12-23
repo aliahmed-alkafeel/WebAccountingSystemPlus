@@ -78,6 +78,7 @@ const columns = [
       :endpoint="form.endpoint"
       :data="groupPayload"
       @open="roles.load"
+      @inserted="form.reset"
       @saved="list?.reload()"
     >
       <v-text-field v-model="form.data.groupName" label="اسم المجموعة" :rules="groupRules.groupName" />
@@ -111,6 +112,7 @@ const columns = [
     />
     <EntityFilters search-label="اسم المجموعة" :filters="filters" @apply="query = $event" />
     <EntityList
+      :form="form"
       :can-manage="hasPermission('إدارة المجموعات')"
       ref="list" endpoint="/api/groups/GetPaged" :columns="columns" :query="query"
       @edit="editGroup"

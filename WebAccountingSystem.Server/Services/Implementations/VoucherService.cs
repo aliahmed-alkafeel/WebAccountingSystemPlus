@@ -1,21 +1,21 @@
 
-using Data.Repositories.Interfaces;
-using AccountingSystem.Services.Interfaces;
-using AccountingSystem.Repositories.Interfaces;
 using AccountingSystem.DTOs;
 using AccountingSystem.Entities;
 using AccountingSystem.Exceptions.NotFound;
+using AccountingSystem.Repositories.Interfaces;
+using AccountingSystem.Services.Interfaces;
+using Data.Repositories.Interfaces;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
-using Microsoft.EntityFrameworkCore;
 using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-
 using WebAccountingSystem.Server.DTOs;
 using WebAccountingSystem.Server.DTOs.VouchersDTOs;
+using WebAccountingSystem.Server.Exceptions;
 using WebAccountingSystem.Server.Extensions;
 
 namespace AccountingSystem.Services.Implementations
@@ -202,6 +202,8 @@ namespace AccountingSystem.Services.Implementations
             model.VoucherType,
             cancellationToken
             );
+            if (model.AccountTreeGuid == null) throw new ConflictException("معرف الحساب غير مرفق");
+            await _unitOfWork.ValidateActiveLeafAsync(model.AccountTreeGuid.Value, cancellationToken);
 
             var voucher = new Voucher
             {
@@ -253,6 +255,8 @@ namespace AccountingSystem.Services.Implementations
                 _logger.LogWarn($"VoucherService: Voucher with ID {id} was not found for update.");
                 throw new VoucherNotFoundException(id);
             }
+            if (model.AccountTreeGuid == null) throw new ConflictException("معرف الحساب غير مرفق");
+            await _unitOfWork.ValidateActiveLeafAsync(model.AccountTreeGuid.Value, cancellationToken);
 
             voucher.VoucherNumber = model.VoucherNumber;
             voucher.VoucherType = model.VoucherType;

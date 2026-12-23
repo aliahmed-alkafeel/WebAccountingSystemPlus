@@ -52,6 +52,7 @@ const columns: Column[] = [
       type="عملة"
       :endpoint="form.endpoint"
       :data="form.data"
+      @inserted="form.reset"
       @saved="list?.reload()"
     >
       <v-text-field
@@ -94,10 +95,17 @@ const columns: Column[] = [
     />
     <EntityFilters search-label="اسم العملة أو رمزها" :filters="filters" @apply="query = $event" />
     <EntityList
+      :form="form"
       :can-manage="hasPermission('إدارة العملات')"
       ref="list" endpoint="/api/currencies/GetPaged" :columns="columns" :query="query"
       @edit="form.edit"
       @delete="row => form.confirmDelete(row.id, row.currencyName)"
-    />
+    >
+      <template #[`item.isMain`]="{ item, value }">
+        <v-chip :color="item.isMain ? 'primary' : 'info'" size="small" variant="tonal">
+          {{ value }}
+        </v-chip>
+      </template>
+    </EntityList>
   </section>
 </template>

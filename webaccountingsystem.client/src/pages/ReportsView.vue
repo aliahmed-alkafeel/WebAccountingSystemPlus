@@ -270,7 +270,7 @@ const cards = computed(() => {
 .periods { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .periods .v-btn { min-width: 0; padding-inline: clamp(0.5rem, 1.3vw, 1.25rem); }
 .custom-range, .cards, .details { display: grid; gap: 1rem; }
-.custom-range { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
+.custom-range { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: start; }
 .cards { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .details { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
 .metric { display: flex; flex-direction: column; }

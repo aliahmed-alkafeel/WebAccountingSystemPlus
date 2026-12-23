@@ -15,6 +15,7 @@ using System.Threading.Tasks;
 
 using WebAccountingSystem.Server.DTOs;
 using WebAccountingSystem.Server.DTOs.AccountsTreeDTOs;
+using WebAccountingSystem.Server.Exceptions;
 using WebAccountingSystem.Server.Extensions;
 
 namespace AccountingSystem.Services.Implementations
@@ -377,16 +378,26 @@ namespace AccountingSystem.Services.Implementations
         {
             _logger.LogDebug($"AccountsTreesService: DeleteAccountAsync started for account ID {modelId}.");
 
-            var account = await _unitOfWork.Repository<AccountsTree>()
+            var result = await _unitOfWork.Repository<AccountsTree>()
                 .Select()
-                .FirstOrDefaultAsync(a => a.Id == modelId, cancellationToken);
+                .Where(a => a.Id == modelId)
+                .Select(a => new
+                {
+                    Account = a,
+                    HasTransactions = a.Bills.Any(b => !b.IsDeleted) || a.Vouchers.Any(v => !v.IsDeleted)
+                })
+                .FirstOrDefaultAsync(cancellationToken);
 
-            if (account == null)
+            if (result == null)
             {
                 _logger.LogWarn($"AccountsTreesService: Account with ID {modelId} was not found for deletion.");
                 throw new AccountsTreeNotFoundException(modelId);
             }
 
+            if (result.HasTransactions)
+                throw new ConflictException("لا يمكن حذف الحساب لارتباطه بحركة مالية (فاتورة أو سند).");
+
+            var account = result.Account;
             var hasChildren = await _unitOfWork.Repository<AccountsTree>()
                 .NoTrackingSelect()
                 .AnyAsync(a => a.ParentGuid == modelId, cancellationToken);
@@ -396,28 +407,6 @@ namespace AccountingSystem.Services.Implementations
                 _logger.LogWarn($"AccountsTreesService: Account with ID {modelId} cannot be deleted because it has child accounts.");
                 throw new InvalidOperationException(
                     "لا يمكن حذف حساب لديه حسابات فرعية.");
-            }
-
-            // التحقق من ارتباط الحساب بالفواتير.
-            var isUsedInBills = await _unitOfWork.Repository<Bill>()
-                .NoTrackingSelect()
-                .AnyAsync(b => b.AccountTreeGuid == modelId, cancellationToken);
-
-            if (isUsedInBills)
-            {
-                _logger.LogWarn($"AccountsTreesService: Account with ID {modelId} cannot be deleted because it is used in bills.");
-                throw new InvalidOperationException("لا يمكن حذف هذا الحساب لارتباطه بفواتير.");
-            }
-
-            // التحقق من ارتباط الحساب بالسندات.
-            var isUsedInVouchers = await _unitOfWork.Repository<Voucher>()
-                .NoTrackingSelect()
-                .AnyAsync(v => v.AccountTreeGuid == modelId, cancellationToken);
-
-            if (isUsedInVouchers)
-            {
-                _logger.LogWarn($"AccountsTreesService: Account with ID {modelId} cannot be deleted because it is used in vouchers.");
-                throw new InvalidOperationException("لا يمكن حذف هذا الحساب لارتباطه بسندات مالية.");
             }
 
             if (account.ParentGuid.HasValue)

@@ -11,6 +11,8 @@ namespace AccountingSystem.Entities
     public static class UserRole
     {
         public const string Unclassified = "غير مصنف";
+        public const string AccessReports = "عرض التقارير";
+
         public const string ManageBills = "إدارة الفواتير";
         public const string AccessBills = "عرض الفواتير";
 
@@ -37,6 +39,7 @@ namespace AccountingSystem.Entities
         public static readonly string[] All =
         {
             Unclassified,
+            AccessReports,
 
             ManageBills,
             AccessBills,

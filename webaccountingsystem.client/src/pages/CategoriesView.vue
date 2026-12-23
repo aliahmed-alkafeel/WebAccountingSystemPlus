@@ -42,6 +42,7 @@ const columns: Column[] = [
       type="صنف"
       :endpoint="form.endpoint"
       :data="form.data"
+      @inserted="form.reset"
       @saved="list?.reload()">
 
       <v-text-field
@@ -63,6 +64,7 @@ const columns: Column[] = [
 
     <EntityFilters search-label="اسم الصنف" :filters="filters" @apply="query = $event" />
     <EntityList
+      :form="form"
       :can-manage="hasPermission('إدارة الأصناف')"
       ref="list" endpoint="/api/categories/GetPaged" :columns="columns" :query="query"
       @edit="form.edit"
