@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useDate } from 'vuetify'
-import AppHeader from '@/components/shared/AppHeader.vue'
 import api from '@/services/api'
 import { filterRules } from '@/validators/filters'
 
@@ -106,13 +105,6 @@ const cards = computed(() => {
 
 <template>
   <section class="reports">
-    <AppHeader title="التقارير">
-      <v-btn v-if="period !== 'مخصص'"
-        color="primary" style="border-radius:8px" prepend-icon="mdi-refresh" :loading="loading"
-        @click="selectPeriod"
-      >تحديث</v-btn>
-    </AppHeader>
-
     <div class="panel filters">
       <div class="d-flex align-center justify-space-between flex-wrap ga-3">
         <div class="periods" role="group" aria-label="فترة التقرير">
@@ -172,7 +164,7 @@ const cards = computed(() => {
 
       <div class="details">
         <article v-if="report.bills" class="panel">
-          <h2><v-icon icon="mdi-podium" color="primary" class="me-2" />المنتجات الأكثر مبيعًا</h2>
+          <h2><v-icon icon="mdi-podium" color="primary" class="me-2" />المواد الأكثر مبيعًا</h2>
           <ol v-if="report.bills.topProducts.length" class="products">
             <li v-for="(product, index) in report.bills.topProducts" :key="index" class="d-flex align-center ga-3">
               <v-avatar color="primary" variant="tonal" size="30" class="text-body-2">{{ index + 1 }}</v-avatar>
@@ -221,7 +213,7 @@ const cards = computed(() => {
               <v-avatar color="primary" variant="tonal" size="30" class="text-body-2">{{ index + 1 }}</v-avatar>
               <div>
                 {{ category.name }}
-                <small>عدد المنتجات المختلفة {{ numbers.format(category.productCount) }}</small>
+                <small>عدد المواد المختلفة {{ numbers.format(category.productCount) }}</small>
               </div>
               <strong>{{ numbers.format(category.quantity) }} وحدة</strong>
             </li>
@@ -269,8 +261,19 @@ const cards = computed(() => {
 .filters { padding: 0.875rem 1rem; }
 .periods { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .periods .v-btn { min-width: 0; padding-inline: clamp(0.5rem, 1.3vw, 1.25rem); }
-.custom-range, .cards, .details { display: grid; gap: 1rem; }
-.custom-range { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: start; }
+.custom-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.custom-range > .v-input {
+  flex: 0 0 min(16.5rem, 100%);
+  min-inline-size: 0;
+}
+
+.cards, .details { display: grid; gap: 1rem; }
 .cards { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .details { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
 .metric { display: flex; flex-direction: column; }
@@ -294,7 +297,6 @@ h2 { font-size: 1.0625rem; font-weight: 700; }
 }
 
 @container (max-width: 680px) {
-  .custom-range { grid-template-columns: minmax(0, 1fr); }
   .cards { gap: 0.75rem; }
   .metric { padding: 0.75rem; }
   .metric h2 { font-size: 0.9rem; }

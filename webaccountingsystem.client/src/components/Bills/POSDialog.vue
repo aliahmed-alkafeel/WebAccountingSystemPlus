@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-import { useEntityOptions } from '@/composables/useEntityOptions'
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { activeOptions, useEntityOptions } from '@/composables/useEntityOptions'
 import { toast } from 'vue3-toastify'
 import { entityError } from '../shared/entityError'
 import type { SubmitEventPromise } from 'vuetify'
@@ -42,6 +42,7 @@ type Product = {
   category: {
     id: string
     name: string
+    isActive: boolean
   } | null
 }
 
@@ -95,19 +96,23 @@ const currencies = useEntityOptions<{
   isActive: boolean
 }>('/api/currencies', 'عرض العملات')
 
+const originalAccountId = ref<string | null>(null)
+const originalCurrencyId = ref<string | null>(null)
+const originalLineIds = shallowRef(new Map<string, string>())
+
 const leafAccounts = computed(() =>
-  accounts.options.items.filter(account => account.isLeaf && account.isActive)
+  activeOptions(accounts.options.items, originalAccountId.value).filter(account => account.isLeaf)
 )
 
-const activeCurrencies = computed(() =>
-  currencies.options.items.filter(currency => currency.isActive)
+const currencyOptions = computed(() =>
+  activeOptions(currencies.options.items, originalCurrencyId.value)
 )
 
 function defaultAccountId(billType: string) {
   if (billType !== 'بيع' && billType !== 'شراء') return null
 
   const name = billType === 'بيع' ? 'المبيعات' : 'المشتريات'
-  const matches = leafAccounts.value.filter(account => account.accountName.trim() === name)
+  const matches = leafAccounts.value.filter(account => account.isActive && account.accountName.trim() === name)
   return matches.length === 1 ? matches[0]!.id : null
 }
 
@@ -120,11 +125,12 @@ function selectBillType(type: string) {
 
 function selectCurrency(id: string | null) {
   data.value.currencyGuid = id
-  data.value.currencyEqualValue = selectedCurrency.value?.currencyEqual ?? 1
+  const currency = selectedCurrency.value
+  data.value.currencyEqualValue = currency?.isMain ? 1 : currency?.currencyEqual ?? 1
 }
 
 const selectedCurrency = computed(() =>
-  activeCurrencies.value.find(currency => currency.id === data.value.currencyGuid)
+  currencyOptions.value.find(currency => currency.id === data.value.currencyGuid)
 )
 
 const exchangeRate = computed<number>((previous = 1) => {
@@ -147,8 +153,10 @@ watch([data, exchangeRate], ([bill], [previousBill, previousRate]) => {
   }
 })
 
-const activeProducts = computed(() =>
-  products.options.items.filter(product => product.isActive)
+const availableProducts = computed(() =>
+  products.options.items.filter(product =>
+    (product.isActive && product.category?.isActive) || originalLineIds.value.has(product.id)
+  )
 )
 
 const exactBarcodeProduct = computed(() => {
@@ -156,7 +164,7 @@ const exactBarcodeProduct = computed(() => {
 
   if (!barcode) return undefined
 
-  return activeProducts.value.find(
+  return availableProducts.value.find(
     product => product.barcode === barcode
   )
 })
@@ -166,7 +174,7 @@ const filteredProducts = computed(() => {
 
   if (exactBarcodeProduct.value) return [exactBarcodeProduct.value]
 
-  return activeProducts.value.filter(product =>
+  return availableProducts.value.filter(product =>
     product.name.toLowerCase().includes(query) ||
     product.barcode.toLowerCase().includes(query)
   )
@@ -180,7 +188,7 @@ const groupedProducts = computed(() => {
 
     const group: ProductGroup = groups.get(id) ?? {
       id,
-      name: product.category?.name ?? 'بدون فئة',
+      name: product.category?.name ?? 'بدون صنف',
       items: [],
     }
 
@@ -198,6 +206,7 @@ async function addProduct(product: Product) {
     existing.qty++
   } else {
     data.value.billItems.push({
+      id: originalLineIds.value.get(product.id),
       itemGuid: product.id,
       item: { name: product.name },
       qty: 1,
@@ -231,7 +240,7 @@ async function save(event: SubmitEventPromise) {
     if (!(await event).valid) return
 
     if (!data.value.billItems.length) {
-      toast.error('يجب إضافة صنف واحد على الأقل.')
+      toast.error('يجب إضافة مادة واحدة على الأقل.')
       return
     }
 
@@ -284,22 +293,35 @@ watch([open, data], async ([active, bill]) => {
 
   search.value = ''
   categoryId.value = 'all'
+  originalAccountId.value = props.mode === 'edit' ? bill.accountTreeGuid : null
+  originalCurrencyId.value = props.mode === 'edit' ? bill.currencyGuid : null
+  const lineIds = new Map<string, string>()
+  if (props.mode === 'edit') {
+    for (const line of bill.billItems) {
+      if (line.id && line.itemGuid) lineIds.set(line.itemGuid, line.id)
+    }
+  }
+  originalLineIds.value = lineIds
   products.load()
   if (props.mode === 'insert' && bill.billNumber == null) void loadNextBillNumber(bill)
   await Promise.all([accounts.load(), currencies.load()])
 
-  if (!open.value || props.mode !== 'insert' || data.value !== bill) return
+  if (!open.value || data.value !== bill) return
+
+  if (selectedCurrency.value?.isMain && bill.currencyEqualValue !== 1) {
+    // عند فتح فاتورة قديمة نحتفظ بأسعار بنودها بعملة الفاتورة.
+    for (const line of bill.billItems) line.basePrice = line.price
+    bill.currencyEqualValue = 1
+  }
+  if (props.mode !== 'insert') return
 
   if (!bill.accountTreeGuid) {
     bill.accountTreeGuid = defaultAccountId(bill.billType)
   }
 
   if (!bill.currencyGuid) {
-    const main = activeCurrencies.value.find(currency => currency.isMain)
-    if (main) {
-      bill.currencyGuid = main.id
-      bill.currencyEqualValue = main.currencyEqual
-    }
+    const main = currencyOptions.value.find(currency => currency.isMain)
+    if (main) selectCurrency(main.id)
   }
 })
 
@@ -328,7 +350,7 @@ watch(exactBarcodeProduct, product => {
               ref="searchField"
               v-model="search"
               class="pos-search"
-              placeholder="ابحث باسم المنتج أو الباركود"
+              placeholder="ابحث باسم المادة أو الباركود"
               aria-label="البحث بالاسم أو الباركود"
               autocomplete="off"
               prepend-inner-icon="mdi-magnify"
@@ -366,21 +388,21 @@ watch(exactBarcodeProduct, product => {
 
           <div class="pos-workspace">
             <div class="pos-content" :inert="saving">
-              <section class="catalog" aria-label="المنتجات">
+              <section class="catalog" aria-label="المواد">
                 <v-progress-linear v-if="products.options.loading" color="primary" indeterminate />
                 <v-alert v-else-if="products.options.errorMessages" type="error" variant="tonal">
                   {{ products.options.errorMessages }}
                 </v-alert>
                 <div v-else-if="!groupedProducts.length" class="empty-state" role="status">
                   <v-icon icon="mdi-package-variant-closed" size="40" />
-                  {{ search ? 'لا توجد منتجات مطابقة للبحث' : 'لا توجد منتجات متاحة' }}
+                  {{ search ? 'لا توجد مواد مطابقة للبحث' : 'لا توجد مواد متاحة' }}
                 </div>
 
                 <template v-else>
                   <v-tabs
                     v-model="categoryId"
                     class="categories"
-                    aria-label="تصفية المنتجات حسب الصنف"
+                    aria-label="تصفية المواد حسب الصنف"
                     height="40"
                     hide-slider
                     show-arrows
@@ -445,12 +467,12 @@ watch(exactBarcodeProduct, product => {
                     </g>
                   </svg>
                   <strong>السلة فارغة</strong>
-                  اختر منتجًا أو امسح الباركود لإضافته إلى الفاتورة
+                  اختر مادة أو امسح الباركود لإضافتها إلى الفاتورة
                 </div>
-                <v-table v-else fixed-header class="cart-table" aria-label="منتجات الفاتورة">
+                <v-table v-else fixed-header class="cart-table" aria-label="مواد الفاتورة">
                   <thead>
                     <tr>
-                      <th scope="col">المنتج</th>
+                      <th scope="col">المادة</th>
                       <th scope="col">الكمية</th>
                       <th scope="col">سعر الوحدة</th>
                       <th scope="col">الإجمالي</th>
@@ -502,7 +524,7 @@ watch(exactBarcodeProduct, product => {
                         <v-text-field
                           v-model.number="line.price"
                           :rules="billItemRules.price"
-                          :aria-label="`سعر الوحدة للمنتج ${line.item.name}`"
+                          :aria-label="`سعر الوحدة للمادة ${line.item.name}`"
                           type="number"
                           density="compact"
                           min="0"
@@ -520,7 +542,7 @@ watch(exactBarcodeProduct, product => {
                           color="error"
                           variant="text"
                           size="small"
-                          aria-label="حذف المنتج"
+                          aria-label="حذف المادة"
                           @click="data.billItems.splice(index, 1)"
                         />
                       </td>
@@ -564,7 +586,7 @@ watch(exactBarcodeProduct, product => {
               <v-select
                 :model-value="selectedCurrency?.id ?? null"
                 v-bind="currencies.options"
-                :items="activeCurrencies"
+                :items="currencyOptions"
                 item-title="currencyName"
                 label="العملة"
                 :rules="billRules.currencyGuid"
@@ -576,14 +598,15 @@ watch(exactBarcodeProduct, product => {
                 label="سعر الصرف"
                 type="number"
                 step="any"
+                :disabled="selectedCurrency?.isMain || undefined"
                 :rules="billRules.currencyEqualValue"
               />
 
               <v-text-field
                 v-model="data.date"
                 class="pos-date"
-                label="التاريخ"
-                type="date"
+                label="التاريخ والوقت"
+                type="datetime-local"
                 :rules="billRules.date"
               />
 
@@ -739,6 +762,10 @@ watch(exactBarcodeProduct, product => {
   color: rgb(var(--v-theme-secondary));
   font-weight: 600;
   min-width: 0;
+}
+
+.categories .v-tab:last-child {
+  margin-inline-end: 0.25rem;
 }
 
 .categories .v-tab[aria-selected="true"] {
@@ -928,7 +955,7 @@ watch(exactBarcodeProduct, product => {
 
 .pos-info {
   display: grid;
-  grid-template-columns: 0.85fr 1.4fr 1.1fr 0.85fr minmax(10rem, 1fr) 1.45fr;
+  grid-template-columns: 0.85fr 1.4fr 1.1fr 0.85fr minmax(17.5rem, 1fr) 1.45fr;
   align-items: start;
   gap: 1rem 0.75rem;
   padding: 1.25rem var(--inset) 1.125rem;
@@ -936,7 +963,7 @@ watch(exactBarcodeProduct, product => {
 }
 
 .pos-info.is-edit {
-  grid-template-columns: 0.85fr 0.85fr 1.35fr 1.1fr 0.8fr minmax(10rem, 1fr) 1.3fr;
+  grid-template-columns: 0.85fr 0.85fr 1.35fr 1.1fr 0.8fr minmax(17.5rem, 1fr) 1.3fr;
 }
 
 .insert-actions {
@@ -991,7 +1018,7 @@ watch(exactBarcodeProduct, product => {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .pos-notes, .pos-info:not(.is-edit) .pos-account {
+  .pos-date, .pos-notes, .pos-info:not(.is-edit) .pos-account {
     grid-column: span 2;
   }
 }

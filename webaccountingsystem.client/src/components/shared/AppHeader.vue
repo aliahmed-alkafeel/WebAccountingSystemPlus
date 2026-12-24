@@ -1,23 +1,22 @@
 <script setup lang="ts">
-defineProps<{ title: string; type?: string; canAdd?: boolean }>()
+defineProps<{ type?: string; canAdd?: boolean }>()
 const emit = defineEmits<{ add: [] }>()
 </script>
 
 <template>
-  <header class="d-flex flex-wrap align-center justify-space-between ga-3 mb-4">
-    <h1 class="text-h5">{{ title }}</h1>
+  <Teleport defer to="#app-navbar-actions">
     <slot>
       <v-btn
         v-if="type && canAdd"
-        class="insert-button"
+        class="navbar-action"
         color="primary"
         variant="flat"
-        prepend-icon="mdi-plus"
+        :aria-label="`إضافة ${type}`"
+        :title="`إضافة ${type}`"
         @click="emit('add')">
-        إضافة {{ type }}
+        <v-icon icon="mdi-plus" size="20" />
+        <span class="navbar-action-label">إضافة {{ type }}</span>
       </v-btn>
     </slot>
-  </header>
+  </Teleport>
 </template>
-
-<style scoped src="./entityDialog.css"></style>

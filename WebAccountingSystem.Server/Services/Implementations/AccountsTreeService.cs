@@ -192,8 +192,6 @@ namespace AccountingSystem.Services.Implementations
 
             var cancellationToken = model.CancellationToken;
 
-            var parentIsActive = true;
-
             // التحقق من الحساب الأب قبل إضافة الحساب الجديد.
             if (model.ParentGuid.HasValue)
             {
@@ -208,9 +206,7 @@ namespace AccountingSystem.Services.Implementations
                 }
 
                 // لا يمكن تحويل حساب مرتبط بحركات مالية إلى حساب أب.
-                await EnsureCanBecomeParentAsync(parent.Id, cancellationToken);
-
-                parentIsActive = parent.IsActive;
+                await EnsureCanBecomeParentAsync(parent, cancellationToken);
 
                 parent.IsLeaf = false;
                 _unitOfWork.Repository<AccountsTree>().Update(parent);
@@ -223,7 +219,7 @@ namespace AccountingSystem.Services.Implementations
                 AccountName = model.AccountName,
 
                 // لا يمكن تفعيل حساب إذا كان حسابه الأب غير فعال.
-                IsActive = model.IsActive && parentIsActive,
+                IsActive = model.IsActive,
 
                 Notes = model.Notes,
                 IsLeaf = true
@@ -295,7 +291,7 @@ namespace AccountingSystem.Services.Implementations
             // إلى حساب أب قبل إجراء أي تعديلات.
             if (oldParentGuid != newParentGuid && newParent != null)
             {
-                await EnsureCanBecomeParentAsync(newParent.Id, cancellationToken);
+                await EnsureCanBecomeParentAsync(newParent, cancellationToken);
             }
 
             if (oldParentGuid != newParentGuid)
@@ -464,8 +460,12 @@ namespace AccountingSystem.Services.Implementations
         /// <summary>
         /// يمنع تحويل حساب مرتبط بفواتير أو سندات إلى حساب أب.
         /// </summary>
-        private async Task EnsureCanBecomeParentAsync(Guid accountId, CancellationToken cancellationToken = default)
+        private async Task EnsureCanBecomeParentAsync(AccountsTree parent, CancellationToken cancellationToken = default)
         {
+            if (!parent.IsActive)
+                throw new ConflictException("يجب اختيار حساب أب فعّال.");
+
+            var accountId = parent.Id;
             var isUsedInBills = await _unitOfWork.Repository<Bill>()
                 .NoTrackingSelect()
                 .AnyAsync(b => b.AccountTreeGuid == accountId, cancellationToken);

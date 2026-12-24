@@ -6,12 +6,16 @@ import DeleteEntity from '../components/shared/DeleteEntity.vue'
 import { useEntityForm } from '@/composables/useEntityForm'
 import { useEntityOptions } from '@/composables/useEntityOptions'
 import { hasPermission } from '@/services/permissionService'
-import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
-import EntityList, { type Row } from '../components/EntityList.vue'
+import EntityFilters, { type ListFilter, type ListQuery } from '../components/shared/EntityFilters.vue'
+import EntityList, { type Row } from '../components/shared/EntityList.vue'
 import { groupRules } from '@/validators/groups'
 
 type Role = { id: string; roleName: string }
-type GroupLink = { id: string; role: { id: string } }
+type GroupLink = { id: string; role: Role }
+
+function groupRoleNames(links: GroupLink[]) {
+  return [...new Set(links.flatMap(({ role }) => role?.roleName ? [role.roleName] : []))]
+}
 
 const list = useTemplateRef('list')
 const roles = useEntityOptions<Role>('/api/roles', 'إدارة المجموعات')
@@ -62,14 +66,14 @@ const filters: ListFilter[] = [
 
 const columns = [
   { key: 'groupName', title: 'اسم المجموعة', width: 25 },
-  { key: 'rolesText', title: 'الصلاحيات', width: 50, sortable: false },
+  { key: 'groupRoles', title: 'الصلاحيات', width: 50, sortable: false },
   { key: 'notes', title: 'الملاحظات' },
 ]
 </script>
 
 <template>
   <section>
-    <AppHeader title="المجموعات" type="مجموعة" :can-add="hasPermission('إدارة المجموعات')" @add="form.insert()" />
+    <AppHeader type="مجموعة" :can-add="hasPermission('إدارة المجموعات')" @add="form.insert()" />
     <EntityForm
       v-if="hasPermission('إدارة المجموعات')"
       v-model="form.formOpen"
@@ -117,6 +121,20 @@ const columns = [
       ref="list" endpoint="/api/groups/GetPaged" :columns="columns" :query="query"
       @edit="editGroup"
       @delete="row => form.confirmDelete(row.id, row.groupName)"
-    />
+    >
+      <template #[`item.groupRoles`]="{ value }">
+        <div class="d-flex flex-wrap ga-1">
+          <v-chip
+            v-for="name in groupRoleNames(value)"
+            :key="name"
+            color="primary"
+            size="small"
+            variant="tonal"
+          >
+            {{ name }}
+          </v-chip>
+        </div>
+      </template>
+    </EntityList>
   </section>
 </template>

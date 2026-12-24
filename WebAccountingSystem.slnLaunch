@@ -1,0 +1,12 @@
+[
+  {
+    "Name": "Accounting (HTTPS)",
+    "Projects": [
+      {
+        "Path": "WebAccountingSystem.Server\\WebAccountingSystem.Server.csproj",
+        "Action": "Start",
+        "DebugTarget": "https"
+      }
+    ]
+  }
+]

@@ -7,9 +7,9 @@ import { useBillForm, type BillDetails } from '@/composables/useBillForm'
 import { hasPermission } from '@/services/permissionService'
 import api from '@/services/api'
 import { toast } from 'vue3-toastify'
-import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
-import EntityList, { type Column, type Row } from '../components/EntityList.vue'
-import { formatDate } from '../components/entityListFormat'
+import EntityFilters, { type ListFilter, type ListQuery } from '../components/shared/EntityFilters.vue'
+import EntityList, { type Column, type Row } from '../components/shared/EntityList.vue'
+import { formatDate } from '../components/shared/entityListFormat'
 import { filterRules } from '@/validators/filters'
 
 const list = useTemplateRef('list')
@@ -38,31 +38,35 @@ const filters: ListFilter[] = [
 ]
 
 const columns: Column[] = [
-  { key: 'billNumber', title: 'رقم الفاتورة', width: 12 },
-  { key: 'billType', title: 'النوع', width: 9 },
-  { key: 'accountTree.accountName', title: 'الحساب', width: 18 },
-  { key: 'date', title: 'التاريخ', width: 12, value: row => formatDate(row.date) },
-  { key: 'totalAmount', title: 'الإجمالي', width: 12, sortable: false },
-  { key: 'currency.currencySymbol', title: 'العملة', width: 10, sortable: false },
-  { key: 'currencyEqualValue', title: 'سعر الصرف', width: 12, sortable: false },
+  { key: 'billNumber', title: 'رقم الفاتورة', width: 11 },
+  { key: 'billType', title: 'النوع', width: 8 },
+  { key: 'accountTree.accountName', title: 'الحساب', width: 16 },
+  { key: 'date', title: 'التاريخ', width: 13, value: row => formatDate(row.date) },
+  { key: 'totalAmount', title: 'الإجمالي', width: 11, sortable: false },
+  { key: 'currency.currencySymbol', title: 'العملة', width: 8, sortable: false },
+  { key: 'currencyEqualValue', title: 'سعر الصرف', width: 11, sortable: false },
+  { key: 'createdUserName', title: 'أُنشئت بواسطة', width: 12, sortable: false, value: row => String(row.createdUserName ?? '—') },
   { key: 'notes', title: 'الملاحظات', sortable: false },
 ]
 </script>
 
 <template>
   <section>
-    <AppHeader title="الفواتير">
-      <div v-if="hasPermission('إدارة الفواتير')" class="d-flex flex-wrap ga-2">
+    <AppHeader>
+      <div v-if="hasPermission('إدارة الفواتير')" class="d-flex ga-1">
         <v-btn
           v-for="type in billTypes"
           :key="type"
-          class="insert-button"
+          class="navbar-action"
           color="primary"
           variant="flat"
-          prepend-icon="mdi-plus"
+          :aria-label="`إضافة فاتورة ${type}`"
+          :title="`إضافة فاتورة ${type}`"
           @click="form.insert({ billType: type })"
         >
-          إضافة فاتورة {{ type }}
+          <v-icon class="bill-add-icon" icon="mdi-plus" size="20" />
+          <span class="navbar-action-label">إضافة فاتورة {{ type }}</span>
+          <span class="bill-add-type">{{ type }}</span>
         </v-btn>
       </div>
     </AppHeader>
@@ -107,4 +111,18 @@ const columns: Column[] = [
   </section>
 </template>
 
-<style scoped src="../components/shared/entityDialog.css"></style>
+<style scoped>
+.bill-add-type {
+  display: none;
+}
+
+@media (max-width: 940px) {
+  .bill-add-icon, .navbar-action-label {
+    display: none;
+  }
+
+  .bill-add-type {
+    display: inline;
+  }
+}
+</style>

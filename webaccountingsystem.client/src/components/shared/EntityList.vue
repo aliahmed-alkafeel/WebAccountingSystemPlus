@@ -2,7 +2,7 @@
 import api from '@/services/api'
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useDisplay } from 'vuetify'
-import EntityPagination from './shared/EntityPagination.vue'
+import EntityPagination from './EntityPagination.vue'
 export type Row = Record<string, unknown>
 
 export type Column = {

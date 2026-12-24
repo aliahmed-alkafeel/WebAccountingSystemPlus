@@ -5,10 +5,10 @@ import EntityForm from '../components/shared/EntityForm.vue'
 import DeleteEntity from '../components/shared/DeleteEntity.vue'
 import { useEntityForm } from '@/composables/useEntityForm'
 import { hasPermission } from '@/services/permissionService'
-import { useEntityOptions } from '@/composables/useEntityOptions'
-import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
-import EntityList, { type Row } from '../components/EntityList.vue'
-import { formatStatus } from '../components/entityListFormat'
+import { activeOptions, useEntityOptions } from '@/composables/useEntityOptions'
+import EntityFilters, { type ListFilter, type ListQuery } from '../components/shared/EntityFilters.vue'
+import EntityList, { type Row } from '../components/shared/EntityList.vue'
+import { formatStatus } from '../components/shared/entityListFormat'
 import { itemRules } from '@/validators/items'
 import { filterRules } from '@/validators/filters'
 
@@ -23,17 +23,24 @@ const form = reactive(useEntityForm('/api/items', () => ({
   notes: '',
 })))
 
-const activeCategories = computed(() =>
-  categories.options.items.filter(category => category.isActive)
+const originalCategoryId = ref<string | null>(null)
+const categoryOptions = computed(() =>
+  activeOptions(categories.options.items, form.mode === 'edit' ? originalCategoryId.value : null)
 )
 
 const selectedCategory = computed(() =>
-  activeCategories.value.find(category => category.id === form.data.categoryGuid)
+  categoryOptions.value.find(category => category.id === form.data.categoryGuid)
 )
+
+function selectCategory(id: string | null) {
+  form.data.categoryGuid = id
+  if (selectedCategory.value?.isActive === false) form.data.isActive = false
+}
 
 function editItem(row: Row) {
   const category = row.category as { id: string } | null
-  const data: Row = { ...row, categoryGuid: category?.id ?? null, price: Number(row.price) }
+  originalCategoryId.value = category?.id ?? null
+  const data: Row = { ...row, categoryGuid: originalCategoryId.value, price: Number(row.price) }
   delete data.stockQuantity
   form.edit(data)
 }
@@ -47,7 +54,7 @@ const filters: ListFilter[] = [
 
 const columns = [
   { key: 'barcode', title: 'الباركود', width: 17 },
-  { key: 'name', title: 'الاسم', width: 22 },
+  { key: 'name', title: 'اسم المادة', width: 22 },
   { key: 'category.name', title: 'الصنف', width: 16 },
   {
     key: 'price',
@@ -56,24 +63,24 @@ const columns = [
     headerProps: { class: 'price-heading' },
   },
   { key: 'stockQuantity', title: 'المخزون', width: 10, sortable: false },
-  { key: 'isActive', title: 'الحالة', width: 12, value: (row: Row) => formatStatus(row.isActive) },
+  { key: 'isActive', title: 'الحالة', width: 12, value: (row: Row) => formatStatus(row.isActive, 'فعّالة') },
   { key: 'notes', title: 'الملاحظات', sortable: false },
 ]
 </script>
 
 <template>
   <section>
-    <AppHeader title="المواد" type="منتج" :can-add="hasPermission('إدارة المواد')" @add="form.insert()" />
+    <AppHeader type="مادة" :can-add="hasPermission('إدارة المواد')" @add="form.insert()" />
     <EntityForm
       v-if="hasPermission('إدارة المواد')"
       v-model="form.formOpen"
       :mode="form.mode"
-      type="منتج"
+      type="مادة"
       :endpoint="form.endpoint"
       :data="form.data"
       @open="categories.load"
       @inserted="form.reset"
-      @saved="list?.reload()"
+      @saved="originalCategoryId = form.data.categoryGuid; list?.reload()"
     >
       <v-text-field
         v-model="form.data.barcode"
@@ -87,18 +94,18 @@ const columns = [
       <v-text-field
         class="half"
         v-model="form.data.name"
-        label="اسم المنتج"
+        label="اسم المادة"
         :rules="itemRules.name"
       />
       <v-autocomplete
         class="half"
         :model-value="selectedCategory?.id ?? null"
         v-bind="categories.options"
-        :items="activeCategories"
+        :items="categoryOptions"
         item-title="name"
         label="الصنف"
         :rules="itemRules.categoryGuid"
-        @update:model-value="form.data.categoryGuid = $event"
+        @update:model-value="selectCategory"
       />
       <v-text-field
         class="half"
@@ -108,13 +115,19 @@ const columns = [
         step="0.01"
         :rules="itemRules.price"
       />
-      <v-checkbox class="half" v-model="form.data.isActive" label="فعّال" hide-details />
+      <v-checkbox
+        class="half"
+        v-model="form.data.isActive"
+        :disabled="(selectedCategory?.isActive === false && !form.data.isActive) || undefined"
+        label="فعّالة"
+        hide-details
+      />
       <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="itemRules.notes" />
     </EntityForm>
     <DeleteEntity
       v-if="hasPermission('إدارة المواد')"
       v-model="form.deleteOpen"
-      type="منتج"
+      type="مادة"
       :endpoint="form.endpoint"
       :name="form.recordName"
       @deleted="list?.reload()"

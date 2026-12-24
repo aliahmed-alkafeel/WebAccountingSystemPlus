@@ -3,6 +3,7 @@ using AccountingSystem.Entities;
 using AccountingSystem.Exceptions.NotFound;
 using AccountingSystem.Repositories.Interfaces;
 using AccountingSystem.Services.Interfaces;
+using Data.Repositories.Interfaces;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -66,10 +67,14 @@ namespace AccountingSystem.Services.Implementations
                 _ => query.OrderByDescending(bill => bill.Date)
             };
 
+            var employees = _unitOfWork.Repository<Employee>().NoTrackingSelect(DeletedStatus.All);
+
             return ordered.ThenBy(bill => bill.Id).ToPagedResultAsync(filter, bill => new BillDto
             {
                 Id = bill.Id,
                 CreatedUserId = bill.CreatedById ?? Guid.Empty,
+                CreatedUserName = employees.Where(employee => employee.Id == bill.CreatedById)
+                    .Select(employee => employee.UserName).FirstOrDefault(),
                 BillNumber = bill.BillNumber,
                 BillType = bill.BillType,
                 Date = bill.Date,
@@ -105,13 +110,17 @@ namespace AccountingSystem.Services.Implementations
             return bills;
         }
 
-        private static IQueryable<BillDto> BillHeaders(IQueryable<Bill> query)
+        private IQueryable<BillDto> BillHeaders(IQueryable<Bill> query)
         {
+            var employees = _unitOfWork.Repository<Employee>().NoTrackingSelect(DeletedStatus.All);
+
             return query
                 .Select(b => new BillDto
                 {
                     Id = b.Id,
                     CreatedUserId = b.CreatedById ?? Guid.Empty,
+                    CreatedUserName = employees.Where(employee => employee.Id == b.CreatedById)
+                        .Select(employee => employee.UserName).FirstOrDefault(),
                     BillNumber = b.BillNumber,
                     BillType = b.BillType,
                     AccountTreeGuid = b.AccountTreeGuid,
@@ -271,18 +280,12 @@ namespace AccountingSystem.Services.Implementations
             var cancellationToken = model.CancellationToken;
 
             await _currencyService.EnsureExactlyOneMainCurrencyAsync("إضافة الفاتورة", cancellationToken);
+            await _currencyService.GetCurrencyWithValidExchangeRateAsync(
+                model.CurrencyGuid, model.CurrencyEqualValue, cancellationToken);
+            await ValidateBillItemsAsync(model.BillItems.Select(i => (i.ItemGuid, false)), cancellationToken);
             await ValidateStockAsync(
                 model.BillItems.Select(i => (i.ItemGuid, GetStockEffect(model.BillType, i.Qty))),
                 cancellationToken);
-            var currency = await _unitOfWork.Repository<Currency>()
-                .NoTrackingSelect()
-                .FirstOrDefaultAsync(c => c.Id == model.CurrencyGuid, cancellationToken);
-
-            if (currency == null)
-            {
-                _logger.LogWarn($"BillService: Currency with ID {model.CurrencyGuid} was not found while creating a bill.");
-                throw new CurrencyNotFoundException(model.CurrencyGuid);
-            }
 
             await _unitOfWork.ValidateActiveLeafAsync(model.AccountTreeGuid, cancellationToken);
 
@@ -356,14 +359,21 @@ namespace AccountingSystem.Services.Implementations
                 throw new BillNotFoundException(id);
             }
 
-            var existingItems = bill.BillItems.Where(i => !i.IsDeleted).ToList();
-            var oldEffects = existingItems
+            await _currencyService.GetCurrencyWithValidExchangeRateAsync(
+                model.CurrencyGuid, model.CurrencyEqualValue, cancellationToken, bill.CurrencyGuid);
+
+            var existingItems = bill.BillItems.Where(i => !i.IsDeleted).ToDictionary(i => i.Id);
+            await ValidateBillItemsAsync(model.BillItems.Select(i =>
+                (i.ItemGuid, existingItems.TryGetValue(i.Id, out var line) && line.ItemGuid == i.ItemGuid)),
+                cancellationToken);
+
+            var oldEffects = existingItems.Values
                 .Select(i => (i.ItemGuid, -GetStockEffect(bill.BillType, i.Qty)));
             var newEffects = model.BillItems
                 .Select(i => (i.ItemGuid, GetStockEffect(model.BillType, i.Qty)));
 
             await ValidateStockAsync(oldEffects.Concat(newEffects), cancellationToken);
-            await _unitOfWork.ValidateActiveLeafAsync(model.AccountTreeGuid, cancellationToken);
+            await _unitOfWork.ValidateActiveLeafAsync(model.AccountTreeGuid, cancellationToken, bill.AccountTreeGuid);
             bill.BillNumber = model.BillNumber;
             bill.BillType = model.BillType;
             bill.AccountTreeGuid = model.AccountTreeGuid;
@@ -377,7 +387,7 @@ namespace AccountingSystem.Services.Implementations
                     .Where(bi => bi.Id != Guid.Empty)
                     .Select(bi => bi.Id));
 
-            foreach (var oldItem in existingItems.Where(
+            foreach (var oldItem in existingItems.Values.Where(
                 bi => !incomingIds.Contains(bi.Id)))
             {
                 _logger.LogDebug($"BillService: Removing bill item with ID {oldItem.Id} from bill ID {bill.Id}.");
@@ -386,8 +396,7 @@ namespace AccountingSystem.Services.Implementations
 
             foreach (var item in model.BillItems)
             {
-                var existingItem = existingItems.FirstOrDefault(
-                    bi => bi.Id == item.Id && item.Id != Guid.Empty);
+                existingItems.TryGetValue(item.Id, out var existingItem);
 
                 if (item.Id != Guid.Empty && existingItem == null)
                 {
@@ -488,6 +497,26 @@ namespace AccountingSystem.Services.Implementations
                 BillType.Out => -qty,
                 _ => throw new ArgumentException("نوع الفاتورة غير صالح.")
             };
+        }
+
+        private async Task ValidateBillItemsAsync(
+            IEnumerable<(Guid ItemGuid, bool Retained)> lines,
+            CancellationToken cancellationToken)
+        {
+            var ids = lines.Select(line => line.ItemGuid).Distinct().ToArray();
+            var items = await _unitOfWork.Repository<Item>().NoTrackingSelect()
+                .Where(item => ids.Contains(item.Id) && !item.Category.IsDeleted)
+                .Select(item => new { item.Id, Active = item.IsActive && item.Category.IsActive })
+                .ToDictionaryAsync(item => item.Id, item => item.Active, cancellationToken);
+
+            foreach (var line in lines)
+            {
+                if (!items.TryGetValue(line.ItemGuid, out var active))
+                    throw new ItemNotFoundException(line.ItemGuid);
+
+                if (!active && !line.Retained)
+                    throw new ConflictException("يجب اختيار مادة فعّالة من صنف فعّال.");
+            }
         }
 
         private async Task ValidateStockAsync(

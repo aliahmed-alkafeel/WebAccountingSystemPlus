@@ -7,9 +7,9 @@ import { useEntityForm } from '@/composables/useEntityForm'
 import { hasPermission } from '@/services/permissionService'
 import { useEntityOptions } from '@/composables/useEntityOptions'
 import { useDate } from 'vuetify'
-import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
-import EntityList, { type Column, type Row } from '../components/EntityList.vue'
-import { formatDate } from '../components/entityListFormat'
+import EntityFilters, { type ListFilter, type ListQuery } from '../components/shared/EntityFilters.vue'
+import EntityList, { type Column, type Row } from '../components/shared/EntityList.vue'
+import { formatDate } from '../components/shared/entityListFormat'
 import { employeeRules } from '@/validators/employees'
 
 const list = useTemplateRef('list')
@@ -75,7 +75,7 @@ const columns: Column[] = [
 
 <template>
   <section>
-    <AppHeader title="الموظفون" type="موظف" :can-add="hasPermission('إدارة الموظفين')" @add="form.insert()" />
+    <AppHeader type="موظف" :can-add="hasPermission('إدارة الموظفين')" @add="form.insert()" />
     <EntityForm
       v-if="hasPermission('إدارة الموظفين')"
       v-model="form.formOpen"

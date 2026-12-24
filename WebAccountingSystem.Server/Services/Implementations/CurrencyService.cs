@@ -3,6 +3,7 @@ using AccountingSystem.Services.Interfaces;
 using AccountingSystem.Repositories.Interfaces;
 using AccountingSystem.DTOs;
 using AccountingSystem.Entities;
+using AccountingSystem.Exceptions.BadRequest;
 using AccountingSystem.Exceptions.NotFound;
 using System;
 using System.Collections.Generic;
@@ -13,6 +14,7 @@ using System.Threading.Tasks;
 
 using WebAccountingSystem.Server.DTOs;
 using WebAccountingSystem.Server.DTOs.CurrencyDTOs;
+using WebAccountingSystem.Server.Exceptions;
 using WebAccountingSystem.Server.Extensions;
 
 namespace AccountingSystem.Services.Implementations
@@ -112,6 +114,20 @@ namespace AccountingSystem.Services.Implementations
             }
 
             _logger.LogInfo($"CurrencyService: Currency with ID {id} retrieved successfully.");
+            return currency;
+        }
+
+        public async Task<CurrencyDto> GetCurrencyWithValidExchangeRateAsync(
+            Guid id, decimal exchangeRate, CancellationToken cancellationToken = default, Guid? originalCurrencyGuid = null)
+        {
+            var currency = await GetCurrencyByIdAsync(id, cancellationToken);
+
+            if (!currency.IsActive && id != originalCurrencyGuid)
+                throw new ConflictException("يجب اختيار عملة فعّالة.");
+
+            if (currency.IsMain && exchangeRate != 1m)
+                throw new BadRequestException("يجب أن يساوي سعر الصرف للعملة الرئيسية 1.");
+
             return currency;
         }
 

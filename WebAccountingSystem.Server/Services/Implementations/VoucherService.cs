@@ -68,10 +68,14 @@ namespace AccountingSystem.Services.Implementations
                 _ => query.OrderByDescending(voucher => voucher.Date)
             };
 
+            var employees = _unitOfWork.Repository<Employee>().NoTrackingSelect(DeletedStatus.All);
+
             return ordered.ThenBy(voucher => voucher.Id).ToPagedResultAsync(filter, voucher => new VoucherDto
             {
                 Id = voucher.Id,
                 CreatedUserId = voucher.CreatedById ?? Guid.Empty,
+                CreatedUserName = employees.Where(employee => employee.Id == voucher.CreatedById)
+                    .Select(employee => employee.UserName).FirstOrDefault(),
                 VoucherNumber = voucher.VoucherNumber,
                 VoucherType = voucher.VoucherType,
                 Date = voucher.Date,
@@ -98,6 +102,7 @@ namespace AccountingSystem.Services.Implementations
         {
             _logger.LogDebug("VoucherService: GetAllVouchersAsync started.");
 
+            var employees = _unitOfWork.Repository<Employee>().NoTrackingSelect(DeletedStatus.All);
             var vouchers = await _unitOfWork.Repository<Voucher>()
                 .NoTrackingSelect()
                 .OrderByDescending(v => v.Date)
@@ -105,6 +110,8 @@ namespace AccountingSystem.Services.Implementations
                 {
                     Id = v.Id,
                     CreatedUserId = v.CreatedById ?? Guid.Empty,
+                    CreatedUserName = employees.Where(employee => employee.Id == v.CreatedById)
+                        .Select(employee => employee.UserName).FirstOrDefault(),
                     VoucherNumber = v.VoucherNumber,
                     VoucherType = v.VoucherType,
                     AccountTreeGuid = v.AccountTreeGuid,
@@ -138,6 +145,7 @@ namespace AccountingSystem.Services.Implementations
         {
             _logger.LogDebug($"VoucherService: GetVoucherByIdAsync started for voucher ID {id}.");
 
+            var employees = _unitOfWork.Repository<Employee>().NoTrackingSelect(DeletedStatus.All);
             var voucher = await _unitOfWork.Repository<Voucher>()
                 .NoTrackingSelect()
                 .Where(v => v.Id == id)
@@ -145,6 +153,8 @@ namespace AccountingSystem.Services.Implementations
                 {
                     Id = v.Id,
                     CreatedUserId = v.CreatedById ?? Guid.Empty,
+                    CreatedUserName = employees.Where(employee => employee.Id == v.CreatedById)
+                        .Select(employee => employee.UserName).FirstOrDefault(),
                     VoucherNumber = v.VoucherNumber,
                     VoucherType = v.VoucherType,
                     AccountTreeGuid = v.AccountTreeGuid,
@@ -182,15 +192,8 @@ namespace AccountingSystem.Services.Implementations
 
             await _currencyService.EnsureExactlyOneMainCurrencyAsync("إضافة السند", cancellationToken);
 
-            var currency = await _unitOfWork.Repository<Currency>()
-                          .NoTrackingSelect()
-                          .FirstOrDefaultAsync(c => c.Id == model.CurrencyGuid, cancellationToken);
-
-            if (currency == null)
-            {
-                _logger.LogWarn($"VoucherService: Currency with ID {model.CurrencyGuid} was not found while creating a voucher.");
-                throw new CurrencyNotFoundException(model.CurrencyGuid);
-            }
+            var currency = await _currencyService.GetCurrencyWithValidExchangeRateAsync(
+                model.CurrencyGuid, model.CurrencyEqualValue, cancellationToken);
 
             if (currency.CurrencyEqual <= 0)
             {
@@ -256,7 +259,9 @@ namespace AccountingSystem.Services.Implementations
                 throw new VoucherNotFoundException(id);
             }
             if (model.AccountTreeGuid == null) throw new ConflictException("معرف الحساب غير مرفق");
-            await _unitOfWork.ValidateActiveLeafAsync(model.AccountTreeGuid.Value, cancellationToken);
+            await _currencyService.GetCurrencyWithValidExchangeRateAsync(
+                model.CurrencyGuid, model.CurrencyEqualValue, cancellationToken, voucher.CurrencyGuid);
+            await _unitOfWork.ValidateActiveLeafAsync(model.AccountTreeGuid.Value, cancellationToken, voucher.AccountTreeGuid);
 
             voucher.VoucherNumber = model.VoucherNumber;
             voucher.VoucherType = model.VoucherType;

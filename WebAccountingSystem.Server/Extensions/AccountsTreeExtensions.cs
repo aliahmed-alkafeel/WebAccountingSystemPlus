@@ -11,7 +11,8 @@ namespace WebAccountingSystem.Server.Extensions
         public static async Task ValidateActiveLeafAsync(
             this IUnitOfWork unitOfWork,
             Guid accountGuid,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            Guid? originalAccountGuid = null)
         {
             var account = await unitOfWork.Repository<AccountsTree>()
                 .NoTrackingSelect()
@@ -22,7 +23,7 @@ namespace WebAccountingSystem.Server.Extensions
             if (account == null)
                 throw new AccountsTreeNotFoundException(accountGuid);
 
-            if (!account.IsActive || !account.IsLeaf)
+            if (!account.IsLeaf || (!account.IsActive && accountGuid != originalAccountGuid))
                 throw new ConflictException("يجب اختيار حساب فرعي فعّال.");
         }
     }

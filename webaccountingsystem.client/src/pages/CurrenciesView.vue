@@ -5,9 +5,9 @@ import EntityForm from '../components/shared/EntityForm.vue'
 import DeleteEntity from '../components/shared/DeleteEntity.vue'
 import { useEntityForm } from '@/composables/useEntityForm'
 import { hasPermission } from '@/services/permissionService'
-import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
-import EntityList, { type Column } from '../components/EntityList.vue'
-import { formatStatus } from '../components/entityListFormat'
+import EntityFilters, { type ListFilter, type ListQuery } from '../components/shared/EntityFilters.vue'
+import EntityList, { type Column } from '../components/shared/EntityList.vue'
+import { formatStatus } from '../components/shared/entityListFormat'
 import { currencyRules } from '@/validators/currencies'
 
 const list = useTemplateRef('list')
@@ -44,7 +44,7 @@ const columns: Column[] = [
 
 <template>
   <section>
-    <AppHeader title="العملات" type="عملة" :can-add="hasPermission('إدارة العملات')" @add="form.insert()" />
+    <AppHeader type="عملة" :can-add="hasPermission('إدارة العملات')" @add="form.insert()" />
     <EntityForm
       v-if="hasPermission('إدارة العملات')"
       v-model="form.formOpen"

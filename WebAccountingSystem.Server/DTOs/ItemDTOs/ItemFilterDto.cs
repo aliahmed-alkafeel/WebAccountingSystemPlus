@@ -2,8 +2,6 @@
 {
     public class ItemFilterDto : PagedFilterDto
     {
-        public string Notes { get; set; } = string.Empty;
-
         public Guid? CategoryId { get; set; }
         public bool? IsActive { get; set; }
 

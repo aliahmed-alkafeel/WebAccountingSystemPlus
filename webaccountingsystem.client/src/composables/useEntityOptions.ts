@@ -2,6 +2,10 @@ import { shallowReactive, watch } from 'vue'
 import api from '@/services/api'
 import { hasPermission } from '@/services/permissionService'
 
+export function activeOptions<T extends { id: string; isActive: boolean }>(items: T[], originalId?: string | null) {
+  return items.filter(item => item.isActive || item.id === originalId)
+}
+
 export function useEntityOptions<T extends { id: string } = { id: string }>(endpoint: string, permission: string) {
   const options = shallowReactive({
     items: [] as T[],

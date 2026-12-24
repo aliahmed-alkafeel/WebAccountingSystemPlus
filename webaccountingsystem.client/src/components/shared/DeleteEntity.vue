@@ -16,6 +16,7 @@ async function remove() {
   try {
     await api.delete(props.endpoint)
     open.value = false
+    toast.success('تم الحذف بنجاح.')
     emit('deleted')
   } catch (cause) {
     toast.error(entityError(cause, 'تعذّر الحذف. حاول مرة أخرى.'))

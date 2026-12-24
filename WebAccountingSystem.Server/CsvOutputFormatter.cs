@@ -52,6 +52,7 @@ namespace AccountingSystem
         {
             // Preserve the CSV column order after moving Id and Notes to individual DTOs.
             var properties = dto.GetType().GetProperties()
+                .Where(property => property.Name != nameof(BaseDto.CreatedUserName))
                 .OrderBy(property => property.Name switch
                 {
                     nameof(BaseDto.CreatedUserId) => 1,

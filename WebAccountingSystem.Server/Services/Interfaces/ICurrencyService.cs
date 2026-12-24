@@ -16,6 +16,7 @@ namespace AccountingSystem.Services.Interfaces
         Task<List<CurrencyDto>> GetAllCurrenciesAsync(CancellationToken cancellationToken = default);
         Task<PagedResultDto<CurrencyDto, CurrencyFilterDto>> GetPagedCurrenciesAsync(CurrencyFilterDto filter);
         Task<CurrencyDto> GetCurrencyByIdAsync(Guid id, CancellationToken cancellationToken = default);
+        Task<CurrencyDto> GetCurrencyWithValidExchangeRateAsync(Guid id, decimal exchangeRate, CancellationToken cancellationToken = default, Guid? originalCurrencyGuid = null);
         Task<CurrencyDto> CreateCurrencyAsync(CreateCurrencyDto model);
         Task<CurrencyDto> UpdateCurrencyAsync(Guid id, UpdateCurrencyDto model);
         Task<CurrencyDto> DeleteCurrencyAsync(Guid modelId, CancellationToken cancellationToken = default);

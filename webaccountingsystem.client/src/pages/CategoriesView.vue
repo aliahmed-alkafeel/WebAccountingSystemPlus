@@ -5,9 +5,9 @@ import EntityForm from '../components/shared/EntityForm.vue'
 import DeleteEntity from '../components/shared/DeleteEntity.vue'
 import { useEntityForm } from '@/composables/useEntityForm'
 import { hasPermission } from '@/services/permissionService'
-import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
-import EntityList, { type Column } from '../components/EntityList.vue'
-import { formatStatus } from '../components/entityListFormat'
+import EntityFilters, { type ListFilter, type ListQuery } from '../components/shared/EntityFilters.vue'
+import EntityList, { type Column } from '../components/shared/EntityList.vue'
+import { formatStatus } from '../components/shared/entityListFormat'
 import { categoryRules } from '@/validators/categories'
 
 const list = useTemplateRef('list')
@@ -34,7 +34,7 @@ const columns: Column[] = [
 
 <template>
   <section>
-    <AppHeader title="الأصناف" type="صنف" :can-add="hasPermission('إدارة الأصناف')" @add="form.insert()" />
+    <AppHeader type="صنف" :can-add="hasPermission('إدارة الأصناف')" @add="form.insert()" />
     <EntityForm
       v-if="hasPermission('إدارة الأصناف')"
       v-model="form.formOpen"

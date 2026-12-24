@@ -5,11 +5,11 @@ import EntityForm from '../components/shared/EntityForm.vue'
 import DeleteEntity from '../components/shared/DeleteEntity.vue'
 import { useEntityForm } from '@/composables/useEntityForm'
 import { hasPermission } from '@/services/permissionService'
-import { useEntityOptions } from '@/composables/useEntityOptions'
-import { useDate } from 'vuetify'
-import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
-import EntityList, { type Column, type Row } from '../components/EntityList.vue'
-import { formatDate } from '../components/entityListFormat'
+import { activeOptions, useEntityOptions } from '@/composables/useEntityOptions'
+import EntityFilters, { type ListFilter, type ListQuery } from '../components/shared/EntityFilters.vue'
+import EntityList, { type Column, type Row } from '../components/shared/EntityList.vue'
+import { toLocalDateTimeInput } from '../components/shared/dateTime'
+import { formatDate } from '../components/shared/entityListFormat'
 import { voucherRules } from '@/validators/vouchers'
 import { filterRules } from '@/validators/filters'
 
@@ -23,16 +23,24 @@ const accounts = useEntityOptions<{
 const currencies = useEntityOptions<{
   id: string
   currencyEqual: number
+  isMain: boolean
   isActive: boolean
 }>('/api/currencies', 'عرض العملات')
-const dates = useDate()
+
+const originalAccountId = ref<string | null>(null)
+const originalCurrencyId = ref<string | null>(null)
+
+function rememberSelection() {
+  originalAccountId.value = form.mode === 'edit' ? form.data.accountTreeGuid : null
+  originalCurrencyId.value = form.mode === 'edit' ? form.data.currencyGuid : null
+}
 
 const leafAccounts = computed(() =>
-  accounts.options.items.filter(account => account.isLeaf && account.isActive)
+  activeOptions(accounts.options.items, originalAccountId.value).filter(account => account.isLeaf)
 )
 
-const activeCurrencies = computed(() =>
-  currencies.options.items.filter(currency => currency.isActive)
+const currencyOptions = computed(() =>
+  activeOptions(currencies.options.items, originalCurrencyId.value)
 )
 
 function newVoucher() {
@@ -43,7 +51,7 @@ function newVoucher() {
     currencyGuid: null as string | null,
     currencyEqualValue: 1,
     amount: '' as number | '',
-    date: dates.toISO(new Date()),
+    date: toLocalDateTimeInput(new Date()),
     notes: '',
   }
 }
@@ -59,17 +67,36 @@ function editVoucher(row: Row) {
     currencyGuid: currency?.id ?? null,
     currencyEqualValue: Number(row.currencyEqualValue ?? 1),
     amount: Number(row.amount),
-    date: String(row.date).slice(0, 10),
+    date: String(row.date).slice(0, 16),
   })
 }
 
 const selectedCurrency = computed(() =>
-  activeCurrencies.value.find(currency => currency.id === form.data.currencyGuid)
+  currencyOptions.value.find(currency => currency.id === form.data.currencyGuid)
 )
 
 function selectCurrency(id: string | null) {
   form.data.currencyGuid = id
-  form.data.currencyEqualValue = selectedCurrency.value?.currencyEqual ?? 1
+  const currency = selectedCurrency.value
+  form.data.currencyEqualValue = currency?.isMain ? 1 : currency?.currencyEqual ?? 1
+}
+
+function selectDefaultCurrency() {
+  if (form.mode !== 'insert' || form.data.currencyGuid) return
+
+  const main = currencyOptions.value.find(currency => currency.isMain)
+  if (main) selectCurrency(main.id)
+}
+
+async function loadOptions() {
+  const voucher = form.data
+  rememberSelection()
+  await Promise.all([accounts.load(), currencies.load()])
+
+  if (!form.formOpen || form.data !== voucher) return
+
+  if (selectedCurrency.value?.isMain) voucher.currencyEqualValue = 1
+  selectDefaultCurrency()
 }
 
 const query = ref<ListQuery>({})
@@ -81,20 +108,21 @@ const filters: ListFilter[] = [
 ]
 
 const columns: Column[] = [
-  { key: 'voucherNumber', title: 'رقم السند', width: 12 },
+  { key: 'voucherNumber', title: 'رقم السند', width: 11 },
   { key: 'voucherType', title: 'النوع', width: 10 },
-  { key: 'accountTree.accountName', title: 'الحساب', width: 18, sortable: false },
-  { key: 'date', title: 'التاريخ', width: 12, value: row => formatDate(row.date) },
-  { key: 'amount', title: 'المبلغ', width: 12 },
-  { key: 'currency.currencySymbol', title: 'العملة', width: 10 },
-  { key: 'currencyEqualValue', title: 'سعر الصرف', width: 12, sortable: false },
+  { key: 'accountTree.accountName', title: 'الحساب', width: 16, sortable: false },
+  { key: 'date', title: 'التاريخ', width: 13, value: row => formatDate(row.date) },
+  { key: 'amount', title: 'المبلغ', width: 10 },
+  { key: 'currency.currencySymbol', title: 'العملة', width: 8 },
+  { key: 'currencyEqualValue', title: 'سعر الصرف', width: 11, sortable: false },
+  { key: 'createdUserName', title: 'أُنشئ بواسطة', width: 12, sortable: false, value: row => String(row.createdUserName ?? '—') },
   { key: 'notes', title: 'الملاحظات', sortable: false },
 ]
 </script>
 
 <template>
   <section>
-    <AppHeader title="السندات" type="سند" :can-add="hasPermission('إدارة السندات')" @add="form.insert()" />
+    <AppHeader type="سند" :can-add="hasPermission('إدارة السندات')" @add="form.insert()" />
     <EntityForm
       v-if="hasPermission('إدارة السندات')"
       v-model="form.formOpen"
@@ -102,9 +130,9 @@ const columns: Column[] = [
       type="سند"
       :endpoint="form.endpoint"
       :data="form.data"
-      @open="accounts.load(); currencies.load()"
-      @inserted="form.reset"
-      @saved="list?.reload()"
+      @open="loadOptions"
+      @inserted="form.reset(); selectDefaultCurrency()"
+      @saved="rememberSelection(); list?.reload()"
     >
       <v-select
         class="half"
@@ -114,10 +142,9 @@ const columns: Column[] = [
         :rules="voucherRules.voucherType"
       />
       <v-text-field
-        class="half"
         v-model="form.data.date"
-        type="date"
-        label="التاريخ"
+        type="datetime-local"
+        label="التاريخ والوقت"
         :rules="voucherRules.date"
       />
       <v-autocomplete
@@ -140,7 +167,7 @@ const columns: Column[] = [
         class="half"
         :model-value="selectedCurrency?.id ?? null"
         v-bind="currencies.options"
-        :items="activeCurrencies"
+        :items="currencyOptions"
         item-title="currencyName"
         label="العملة"
         :rules="voucherRules.currencyGuid"
@@ -152,6 +179,7 @@ const columns: Column[] = [
         type="number"
         step="0.000001"
         label="سعر الصرف"
+        :disabled="selectedCurrency?.isMain || undefined"
         :rules="voucherRules.currencyEqualValue"
       />
       <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="voucherRules.notes" />

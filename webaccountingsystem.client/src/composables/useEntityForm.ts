@@ -1,5 +1,5 @@
 import { computed, ref, toRaw } from 'vue'
-import type { Row } from '@/components/EntityList.vue'
+import type { Row } from '@/components/shared/EntityList.vue'
 
 export function useEntityForm<T extends object>(baseUrl: string, makeData: () => T) {
   const data = ref(makeData())

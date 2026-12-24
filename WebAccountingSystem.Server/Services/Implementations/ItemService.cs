@@ -146,6 +146,7 @@ namespace AccountingSystem.Services.Implementations
 
             // لا يُضاف أي سجل جديد ما لم توجد عملة رئيسية واحدة .
             await _currencyService.EnsureExactlyOneMainCurrencyAsync("إضافة المادة", cancellationToken);
+            await EnsureCategoryCanBeAssignedAsync(model.CategoryGuid, model.IsActive, cancellationToken);
 
             var item = new Item
             {
@@ -196,9 +197,7 @@ namespace AccountingSystem.Services.Implementations
             }
 
             await EnsureCategoryCanBeAssignedAsync(
-              model.CategoryGuid,
-              model.IsActive,
-              cancellationToken);
+                model.CategoryGuid, model.IsActive, cancellationToken, item.CategoryGuid);
 
             item.Name = model.Name;
             item.Barcode = model.Barcode.Trim();
@@ -233,7 +232,8 @@ namespace AccountingSystem.Services.Implementations
         private async Task EnsureCategoryCanBeAssignedAsync(
             Guid categoryGuid,
             bool activateItem,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken,
+            Guid? originalCategoryGuid = null)
         {
             _logger.LogDebug($"ItemService: Validating category ID {categoryGuid} for item assignment.");
 
@@ -252,6 +252,9 @@ namespace AccountingSystem.Services.Implementations
                 _logger.LogWarn($"ItemService: Category with ID {categoryGuid} was not found or has been deleted.");
                 throw new CategoryNotFoundException(categoryGuid);
             }
+
+            if (!category.IsActive && categoryGuid != originalCategoryGuid)
+                throw new ConflictException("يجب اختيار صنف فعّال.");
 
             if (activateItem && !category.IsActive)
             {

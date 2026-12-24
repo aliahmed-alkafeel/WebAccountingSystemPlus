@@ -1,12 +1,13 @@
 import { reactive } from 'vue'
-import { useDate } from 'vuetify'
 import { toast } from 'vue3-toastify'
 import type { BillData, BillLine } from '@/components/Bills/POSDialog.vue'
+import { toLocalDateTimeInput } from '@/components/shared/dateTime'
 import { useEntityForm } from './useEntityForm'
 
 export type BillDetails = Omit<BillData, 'billItems'> & {
   id: string
   billNumber: number
+  createdUserName?: string | null
   accountTree: { accountName: string; accountCode: string }
   currency: { currencyName: string; currencySymbol: string }
   billItems: (BillLine & { id: string; item: { barcode: string } })[]
@@ -14,14 +15,13 @@ export type BillDetails = Omit<BillData, 'billItems'> & {
 }
 
 export function useBillForm() {
-  const dates = useDate()
   const form = reactive(useEntityForm<BillData>('/api/bills', () => ({
     billNumber: undefined,
     billType: '',
     accountTreeGuid: null,
     currencyGuid: null,
     currencyEqualValue: 1,
-    date: dates.toISO(new Date()),
+    date: toLocalDateTimeInput(new Date()),
     billItems: [],
     notes: '',
   })))
@@ -40,7 +40,7 @@ export function useBillForm() {
       billType: data.billType,
       accountTreeGuid: data.accountTreeGuid,
       currencyGuid: data.currencyGuid,
-      date: data.date.slice(0, 10),
+      date: data.date.slice(0, 16),
       notes: data.notes ?? '',
       currencyEqualValue: Number(data.currencyEqualValue ?? 1),
       billItems: data.billItems.map(({ id, itemGuid, item, qty, price, notes }) =>

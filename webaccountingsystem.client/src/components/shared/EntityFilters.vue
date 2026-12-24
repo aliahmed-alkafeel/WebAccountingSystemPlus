@@ -50,10 +50,10 @@ function clearFilters() {
 <template>
   <v-form v-if="searchLabel || filters.length" class="entity-filters mb-4" @submit.prevent="applyFilters">
     <v-row align="center" density="comfortable">
-      <v-col v-if="searchLabel" cols="12" sm="6" md="3">
+      <v-col v-if="searchLabel"  cols="12" sm="6" md="2">
         <EntitySearch v-model="search" :label="searchLabel" />
       </v-col>
-      <v-col v-for="filter in filters" :key="filter.key" cols="12" sm="6" md="3">
+      <v-col v-for="filter in filters" :key="filter.key" cols="12" sm="6" md="auto">
         <v-select
           v-if="filter.type === 'boolean'"
           v-model="filterValues[filter.key]"

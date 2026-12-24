@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { reactive, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import api from '@/services/api'
 import AppHeader from '../components/shared/AppHeader.vue'
 import EntityForm from '../components/shared/EntityForm.vue'
 import DeleteEntity from '../components/shared/DeleteEntity.vue'
 import { useEntityForm } from '@/composables/useEntityForm'
+import { activeOptions } from '@/composables/useEntityOptions'
 import { hasPermission } from '@/services/permissionService'
 import { useAccountTree } from '@/composables/useAccountTree'
-import EntityFilters, { type ListFilter, type ListQuery } from '../components/EntityFilters.vue'
-import EntityList, { type Column, type PagedResponse, type Row } from '../components/EntityList.vue'
-import { formatStatus } from '../components/entityListFormat'
+import EntityFilters, { type ListFilter, type ListQuery } from '../components/shared/EntityFilters.vue'
+import EntityList, { type Column, type PagedResponse, type Row } from '../components/shared/EntityList.vue'
+import { formatStatus } from '../components/shared/entityListFormat'
 import { accountRules } from '@/validators/accountsTree'
 
 const list = useTemplateRef('list')
@@ -46,6 +47,7 @@ function saved() {
     ? refresh(previousParent, form.data, form.id)
     : refresh(undefined, form.data)
   previousParent = form.data.parentGuid
+  parents.value = activeOptions(parents.value, previousParent)
   if (reload) void list.value?.reload()
 }
 
@@ -53,9 +55,10 @@ function deleted() {
   if (refresh(previousParent, undefined, form.id)) void list.value?.reload()
 }
 
-type Parent = { id: string; accountCode: string; accountName: string }
+type Parent = { id: string; accountCode: string; accountName: string; isActive: boolean }
 const parentTitle = (item: Parent) => `${item.accountCode} - ${item.accountName}`
 const parents = shallowRef<Parent[]>([])
+const selectedParent = computed(() => parents.value.find(item => item.id === form.data.parentGuid))
 const parentSearch = ref('')
 const findingParent = ref(false)
 const parentError = ref('')
@@ -72,14 +75,14 @@ watch([
     parents.value = []
     return
   }
-  const selected = parents.value.find(item => item.id === form.data.parentGuid)
   function showOptions(items: Parent[]) {
-    const options = items.filter(item => form.mode !== 'edit' || item.id !== form.id)
+    const selected = selectedParent.value
+    const options = items.filter(item => item.id !== form.id)
     if (selected && !options.some(item => item.id === selected.id)) options.unshift(selected)
-    parents.value = options
+    parents.value = activeOptions(options, form.mode === 'edit' ? previousParent : null)
   }
   const search = text?.trim()
-  if (!search || (selected && search === parentTitle(selected))) {
+  if (!search || (selectedParent.value && search === parentTitle(selectedParent.value))) {
     showOptions(tree.rows)
     return
   }
@@ -107,13 +110,14 @@ watch([
 watch(
   () => form.data.parentGuid,
   async (parentGuid, _, onCleanup) => {
+    if (selectedParent.value?.isActive === false) form.data.isActive = false
     if (form.mode !== 'insert' || !form.formOpen) return
 
     form.data.accountCode = ''
 
     if (!parentGuid) return
 
-    const parent = parents.value.find(item => item.id === parentGuid)
+    const parent = selectedParent.value
     if (!parent) return
 
     const controller = new AbortController()
@@ -168,7 +172,7 @@ const columns: Column[] = [
 
 <template>
   <section>
-    <AppHeader title="شجرة الحسابات" type="حساب" :can-add="hasPermission('إدارة شجرة الحسابات')" @add="form.insert()" />
+    <AppHeader type="حساب" :can-add="hasPermission('إدارة شجرة الحسابات')" @add="form.insert()" />
     <EntityForm
       v-if="hasPermission('إدارة شجرة الحسابات')"
       v-model="form.formOpen"
@@ -207,7 +211,13 @@ const columns: Column[] = [
         label="رمز الحساب"
         :rules="accountRules.accountCode"
       />
-      <v-checkbox class="half" v-model="form.data.isActive" label="فعّال" hide-details />
+      <v-checkbox
+        class="half"
+        v-model="form.data.isActive"
+        :disabled="(selectedParent?.isActive === false && !form.data.isActive) || undefined"
+        label="فعّال"
+        hide-details
+      />
       <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="accountRules.notes" />
     </EntityForm>
     <DeleteEntity

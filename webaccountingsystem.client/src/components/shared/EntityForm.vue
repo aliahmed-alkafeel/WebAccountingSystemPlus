@@ -35,11 +35,16 @@ async function save(event: SubmitEventPromise) {
   saving.value = true
   try {
     if (!(await event).valid) return
-    if (props.mode === 'edit') await api.put(props.endpoint, props.data)
-    else await api.post(props.endpoint, props.data)
-    toast.success(props.mode === 'edit' ? 'تم التعديل بنجاح.' : 'تمت الإضافة بنجاح.')
+    const editing = props.mode === 'edit'
+    if (editing) {
+      await api.put(props.endpoint, props.data)
+      open.value = false
+    } else {
+      await api.post(props.endpoint, props.data)
+    }
+    toast.success(editing ? 'تم التعديل بنجاح.' : 'تمت الإضافة بنجاح.')
     emit('saved')
-    if (props.mode === 'insert') {
+    if (!editing) {
       emit('inserted')
       formKey.value++
     }

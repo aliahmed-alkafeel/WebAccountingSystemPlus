@@ -4,13 +4,14 @@ import {
 } from 'vue'
 
 import api from '@/services/api'
-import type { ListParams, PagedResponse, Row } from '@/components/EntityList.vue'
+import type { ListParams, PagedResponse, Row } from '@/components/shared/EntityList.vue'
 
 type Account = Row & {
   id: string
   parentGuid: string | null
   accountCode: string
   accountName: string
+  isActive: boolean
   isLeaf: boolean
 }
 

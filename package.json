@@ -1,4 +1,7 @@
 {
+  "scripts": {
+    "start": "dotnet run --project WebAccountingSystem.Server --launch-profile https"
+  },
   "dependencies": {
     "vuetify": "^4.3.5"
   }

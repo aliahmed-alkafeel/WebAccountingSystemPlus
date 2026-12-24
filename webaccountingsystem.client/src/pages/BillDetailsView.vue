@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { isAxiosError } from 'axios'
 import AppHeader from '@/components/shared/AppHeader.vue'
 import POSDialog from '@/components/Bills/POSDialog.vue'
-import { formatDate } from '@/components/entityListFormat'
+import { formatDate } from '@/components/shared/entityListFormat'
 import { useBillForm, type BillDetails } from '@/composables/useBillForm'
 import { hasPermission } from '@/services/permissionService'
 import api from '@/services/api'
@@ -117,17 +117,19 @@ onUnmounted(() => {
 
 <template>
   <section class="bill-page">
-    <AppHeader title="تفاصيل الفواتير">
+    <AppHeader>
       <v-btn
         v-if="bill && hasPermission('إدارة الفواتير')"
-        class="insert-button"
+        class="navbar-action"
         color="primary"
         variant="flat"
-        prepend-icon="mdi-pencil-outline"
+        aria-label="تعديل الفاتورة"
+        title="تعديل الفاتورة"
         :disabled="loading"
         @click="editBill"
       >
-        تعديل الفاتورة
+        <v-icon icon="mdi-pencil-outline" size="20" />
+        <span class="navbar-action-label">تعديل الفاتورة</span>
       </v-btn>
     </AppHeader>
 
@@ -216,13 +218,17 @@ onUnmounted(() => {
       </v-alert>
       <template v-if="bill">
         <dl class="bill-info">
-          <div>
+          <div class="bill-account">
             <dt>الحساب المحاسبي</dt>
             <dd>{{ bill.accountTree.accountName }}</dd>
           </div>
           <div>
             <dt>التاريخ</dt>
             <dd><bdi>{{ formatDate(bill.date) }}</bdi></dd>
+          </div>
+          <div>
+            <dt>أُنشئت بواسطة</dt>
+            <dd><bdi>{{ bill.createdUserName || '—' }}</bdi></dd>
           </div>
           <div>
             <dt>العملة</dt>
@@ -242,7 +248,7 @@ onUnmounted(() => {
           <v-table :key="bill.id" class="bill-items" fixed-header aria-label="بنود الفاتورة">
             <thead>
               <tr>
-                <th scope="col">المنتج</th>
+                <th scope="col">المادة</th>
                 <th scope="col">الكمية</th>
                 <th scope="col">سعر الوحدة</th>
                 <th scope="col" class="text-end">الإجمالي</th>
@@ -333,7 +339,7 @@ onUnmounted(() => {
 
 .bill-info {
   display: grid;
-  grid-template-columns: 2fr repeat(3, 1fr);
+  grid-template-columns: 2fr 1.4fr repeat(3, 1fr);
   gap: 1rem;
   margin: 0;
   padding: var(--inset);
@@ -394,6 +400,10 @@ onUnmounted(() => {
 @media (max-width: 760px) {
   .bill-info {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bill-account {
+    grid-column: 1 / -1;
   }
 
   .bill-navigation {

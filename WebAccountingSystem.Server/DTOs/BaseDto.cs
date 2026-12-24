@@ -12,5 +12,8 @@ namespace AccountingSystem.DTOs
     {
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public Guid CreatedUserId { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? CreatedUserName { get; set; }
     }
 }
