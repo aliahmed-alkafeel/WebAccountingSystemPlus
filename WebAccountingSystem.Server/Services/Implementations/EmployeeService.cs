@@ -53,17 +53,21 @@ namespace AccountingSystem.Services.Implementations
             if (filter.IsActive is bool isActive)
                 query = query.Where(employee => (employee.EmployeeEndingDate == null) == isActive);
 
-            var ordered = filter.Sort switch
+            var ordered = filter.SortBy switch
             {
-                "firstName_desc" => query.OrderByDescending(employee => employee.FirstName),
-                "lastName_asc" => query.OrderBy(employee => employee.LastName),
-                "lastName_desc" => query.OrderByDescending(employee => employee.LastName),
-                "group.groupName_asc" => query.OrderBy(employee => employee.Group.GroupName),
-                "group.groupName_desc" => query.OrderByDescending(employee => employee.Group.GroupName),
+                "firstName" => query.OrderByDirection(employee => employee.FirstName, filter.SortOrder),
+                "lastName" => query.OrderByDirection(employee => employee.LastName, filter.SortOrder),
+                "userName" => query.OrderByDirection(employee => employee.UserName, filter.SortOrder),
+                "group.groupName" => query.OrderByDirection(employee => employee.Group.GroupName, filter.SortOrder),
+                "phoneNumber" => query.OrderByDirection(employee => employee.PhoneNumber, filter.SortOrder),
+                "email" => query.OrderByDirection(employee => employee.Email, filter.SortOrder),
+                "employeeStartingDate" => query.OrderByDirection(employee => employee.EmployeeStartingDate, filter.SortOrder),
+                "employeeEndingDate" => query.OrderByDirection(employee => employee.EmployeeEndingDate, filter.SortOrder),
+                "isActive" => query.OrderByDirection(employee => employee.EmployeeEndingDate == null, filter.SortOrder),
                 _ => query.OrderBy(employee => employee.FirstName)
             };
 
-            return ordered.ThenBy(employee => employee.Id).ToPagedResultAsync(filter, employee => new EmployeeDto
+            return ordered.ToPagedResultAsync(filter, employee => new EmployeeDto
             {
                 Id = employee.Id,
                 CreatedUserId = employee.CreatedById ?? Guid.Empty,
@@ -160,8 +164,6 @@ namespace AccountingSystem.Services.Implementations
 
             _logger.LogDebug($"EmployeeService: CreateEmployeeAsync started for group ID {model.GroupGuid}.");
 
-            var cancellationToken = model.CancellationToken;
-
             //var isDuplicate = await _unitOfWork.Repository<Employee>()
             //    .NoTrackingSelect()
             //    .AnyAsync(e =>
@@ -178,7 +180,7 @@ namespace AccountingSystem.Services.Implementations
 
             var group = await _unitOfWork.Repository<Group>()
                 .NoTrackingSelect()
-                .FirstOrDefaultAsync(g => g.Id == model.GroupGuid, cancellationToken);
+                .FirstOrDefaultAsync(g => g.Id == model.GroupGuid, model.CancellationToken);
 
             if (group is null)
             {
@@ -187,7 +189,7 @@ namespace AccountingSystem.Services.Implementations
             }
             var phoneExists = await _unitOfWork.Repository<Employee>()
                               .NoTrackingSelect()
-                              .AnyAsync(e => e.PhoneNumber == model.PhoneNumber, cancellationToken);
+                              .AnyAsync(e => e.PhoneNumber == model.PhoneNumber, model.CancellationToken);
 
             if (phoneExists)
             {
@@ -233,7 +235,7 @@ namespace AccountingSystem.Services.Implementations
             _logger.LogInfo(
                 $"EmployeeService: Employee with ID {employee.Id} created successfully.");
 
-            return await GetEmployeeByIdAsync(employee.Id, cancellationToken);
+            return await GetEmployeeByIdAsync(employee.Id, model.CancellationToken);
         }
 
         public async Task<EmployeeDto> UpdateEmployeeAsync(
@@ -249,11 +251,9 @@ namespace AccountingSystem.Services.Implementations
 
             _logger.LogDebug($"EmployeeService: UpdateEmployeeAsync started for employee ID {id}.");
 
-            var cancellationToken = model.CancellationToken;
-
             var employee = await _unitOfWork.Repository<Employee>()
                 .Select()
-                .FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
+                .FirstOrDefaultAsync(e => e.Id == id, model.CancellationToken);
 
             if (employee is null)
             {
@@ -265,7 +265,7 @@ namespace AccountingSystem.Services.Implementations
                   .AnyAsync(e =>
                    e.Id != id &&
                    e.PhoneNumber == model.PhoneNumber,
-                   cancellationToken);
+                   model.CancellationToken);
 
             if (phoneExists)
             {
@@ -274,7 +274,7 @@ namespace AccountingSystem.Services.Implementations
             }
             var group = await _unitOfWork.Repository<Group>()
                 .NoTrackingSelect()
-                .FirstOrDefaultAsync(g => g.Id == model.GroupGuid, cancellationToken);
+                .FirstOrDefaultAsync(g => g.Id == model.GroupGuid, model.CancellationToken);
 
             if (group is null)
             {
@@ -330,7 +330,7 @@ namespace AccountingSystem.Services.Implementations
                 throw new BadRequestException(message);
             }
             _logger.LogInfo($"EmployeeService: Employee with ID {employee.Id} updated successfully.");
-            return await GetEmployeeByIdAsync(employee.Id, cancellationToken);
+            return await GetEmployeeByIdAsync(employee.Id, model.CancellationToken);
         }
 
         public async Task<bool> TerminateEmployeeAsync(Guid id, CancellationToken cancellationToken = default)

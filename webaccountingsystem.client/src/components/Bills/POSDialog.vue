@@ -325,9 +325,15 @@ watch([open, data], async ([active, bill]) => {
   }
 })
 
-watch(exactBarcodeProduct, product => {
-  if (product) addProduct(product)
-}, { flush: 'post' })
+watch(exactBarcodeProduct, (product, _, onCleanup) => {
+  if (!product) return
+
+  const timer = setTimeout(() => {
+    if (open.value) addProduct(product)
+  }, 170)
+
+  onCleanup(() => clearTimeout(timer))
+})
 </script>
 
 <template>

@@ -6,12 +6,12 @@ namespace WebAccountingSystem.Server.Extensions
 {
     public static class PaginationExtension
     {
-        public static Task<PaginatedListDto<T>> ToPagedListAsync<T>(
-            this IOrderedQueryable<T> query,
-            int page,
-            int pageSize,
-            CancellationToken cancellationToken = default) =>
-            CreatePageAsync(query, page, pageSize, items => items, new PaginatedListDto<T>(), cancellationToken);
+        public static IOrderedQueryable<TEntity> OrderByDirection<TEntity, TKey>(
+            this IQueryable<TEntity> query,
+            Expression<Func<TEntity, TKey>> key,
+            string? sortOrder) =>
+            sortOrder == "desc" ? query.OrderByDescending(key) : query.OrderBy(key);
+
 
         public static Task<PagedResultDto<TDto, TFilter>> ToPagedResultAsync<TEntity, TDto, TFilter>(
             this IOrderedQueryable<TEntity> query,
@@ -20,15 +20,6 @@ namespace WebAccountingSystem.Server.Extensions
             where TFilter : PagedFilterDto =>
             CreatePageAsync(query, filter.Page, filter.PageSize, items => items.Select(selector),
                 new PagedResultDto<TDto, TFilter> { Filter = filter }, filter.CancellationToken);
-
-        public static Task<PaginatedListDto<TDto>> ToPagedListAsync<TEntity, TDto>(
-            this IOrderedQueryable<TEntity> query,
-            int page,
-            int pageSize,
-            Expression<Func<TEntity, TDto>> selector,
-            CancellationToken cancellationToken = default) =>
-            CreatePageAsync(query, page, pageSize, items => items.Select(selector),
-                new PaginatedListDto<TDto>(), cancellationToken);
 
         private static async Task<TPage> CreatePageAsync<TEntity, TDto, TPage>(
             IOrderedQueryable<TEntity> query,

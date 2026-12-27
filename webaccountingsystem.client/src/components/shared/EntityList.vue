@@ -19,15 +19,13 @@ export type PagedResponse<T = Row> = {
   totalCount: number
 }
 
-type Sort = {
-  key: string
-  order?: 'asc' | 'desc' | boolean
-}
-
 type TableOptions = {
   page: number
   itemsPerPage: number
-  sortBy: readonly Sort[]
+  sortBy: readonly {
+    key: string
+    order?: 'asc' | 'desc' | boolean
+  }[]
 }
 
 export type ListParams = Record<string, string | number | boolean | undefined>
@@ -61,12 +59,12 @@ const actionsWidth = computed(() => {
 })
 
 const headers = computed(() => {
-  const columns = props.columns.map(column => ({
-    ...column,
-    width: column.width !== undefined
-      ? `calc(${column.width}% - ${actionsWidth.value * column.width / 100}px)`
-      : undefined,
-  }))
+const columns = props.columns.map(column => ({
+  ...column,
+  width: column.width !== undefined
+    ? `calc(${column.width}cqw - ${actionsWidth.value * column.width / 100}px)`
+    : undefined,
+}))
   if (!props.canManage) return columns
   return [...columns, {
     key: 'actions',
@@ -79,7 +77,7 @@ const headers = computed(() => {
 })
 
 const hasColumnWidths = computed(() =>
-  headers.value.some(header => header.width !== undefined),
+  props.columns.some(column => column.width !== undefined),
 )
 
 const serverItems = shallowRef<Row[]>([])
@@ -114,16 +112,13 @@ async function loadItems(options: TableOptions) {
 
   try {
     const sort = options.sortBy[0]
-    const sortValue =
-      sort?.order === 'asc' || sort?.order === 'desc'
-        ? `${sort.key}_${sort.order}`
-        : undefined
 
     const params = {
       ...props.query,
       page: options.page,
       pageSize: options.itemsPerPage,
-      sort: sortValue,
+      sortBy: sort?.key,
+      sortOrder: sort?.order,
     }
     if (props.tree) {
       await props.tree.load(props.endpoint, params, controller.signal)
@@ -173,7 +168,6 @@ onUnmounted(() => request?.abort())
         class="data-table"
         :class="{ 'data-table--percent-widths': hasColumnWidths && !mobile }"
         :style="{ '--entity-column-count': headers.length }"
-        fixed-header
         v-model:page="page"
         v-model:items-per-page="itemsPerPage"
         :headers="headers"
@@ -247,6 +241,7 @@ onUnmounted(() => request?.abort())
 }
 
   .data-table :deep(.v-table__wrapper) {
+    container-type: inline-size;
     height: calc( var(--v-table-header-height) + var(--v-table-row-height) * 10 );
   }
 
@@ -285,4 +280,12 @@ onUnmounted(() => request?.abort())
   .data-table :deep(tbody tr.selected-row > td) {
     background-color: rgba(255, 193, 7, 0.25);
   }
+  .data-table :deep(thead) {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+/*  .data-table :deep(.v-table__wrapper) {
+    height: calc(var(--v-table-header-height) + var(--v-table-row-height) * 10);
+  }*/
 </style>

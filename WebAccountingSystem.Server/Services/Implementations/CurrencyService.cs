@@ -41,17 +41,18 @@ namespace AccountingSystem.Services.Implementations
             if (filter.IsMain is bool isMain)
                 query = query.Where(currency => currency.IsMain == isMain);
 
-            var ordered = filter.Sort switch
+            var ordered = filter.SortBy switch
             {
-                "currencyName_desc" => query.OrderByDescending(currency => currency.CurrencyName),
-                "currencySymbol_asc" => query.OrderBy(currency => currency.CurrencySymbol),
-                "currencySymbol_desc" => query.OrderByDescending(currency => currency.CurrencySymbol),
-                "currencyEqual_asc" => query.OrderBy(currency => currency.CurrencyEqual),
-                "currencyEqual_desc" => query.OrderByDescending(currency => currency.CurrencyEqual),
+                "currencyName" => query.OrderByDirection(currency => currency.CurrencyName, filter.SortOrder),
+                "currencySymbol" => query.OrderByDirection(currency => currency.CurrencySymbol, filter.SortOrder),
+                "currencyEqual" => query.OrderByDirection(currency => currency.CurrencyEqual, filter.SortOrder),
+                "isMain" => query.OrderByDirection(currency => currency.IsMain, filter.SortOrder),
+                "isActive" => query.OrderByDirection(currency => currency.IsActive, filter.SortOrder),
+                "notes" => query.OrderByDirection(currency => currency.Notes, filter.SortOrder),
                 _ => query.OrderBy(currency => currency.CurrencyName)
             };
 
-            return ordered.ThenBy(currency => currency.Id).ToPagedResultAsync(filter, currency => new CurrencyDto
+            return ordered.ToPagedResultAsync(filter, currency => new CurrencyDto
             {
                 Id = currency.Id,
                 CreatedUserId = currency.CreatedById ?? Guid.Empty,
@@ -143,15 +144,13 @@ namespace AccountingSystem.Services.Implementations
                 $"CurrencyService: CreateCurrencyAsync started for currency '{model.CurrencyName}' " +
                 $"(symbol: '{model.CurrencySymbol}', isMain: {model.IsMain}).");
 
-            var cancellationToken = model.CancellationToken;
-
             // حماية العملة الرئيسية الحالية عند تعيين عملة جديدة كرئيسية.
             if (model.IsMain &&
                 await DemoteCurrentMainCurrencyAsync(
-                    null, "تعيين عملة جديدة كعملة رئيسية", cancellationToken))
+                    null, "تعيين عملة جديدة كعملة رئيسية", model.CancellationToken))
             {
                 // حفظ إلغاء الرئاسة أولاً لتجنب تعارض الفهرس الفريد.
-                await _unitOfWork.SaveChangesAsync(cancellationToken);
+                await _unitOfWork.SaveChangesAsync(model.CancellationToken);
             }
 
             var currency = new Currency
@@ -164,9 +163,9 @@ namespace AccountingSystem.Services.Implementations
                 Notes = model.Notes
             };
 
-            await _unitOfWork.Repository<Currency>().AddAsync(currency, cancellationToken);
+            await _unitOfWork.Repository<Currency>().AddAsync(currency, model.CancellationToken);
 
-            var created = await _unitOfWork.SaveChangesAsync(cancellationToken) > 0;
+            var created = await _unitOfWork.SaveChangesAsync(model.CancellationToken) > 0;
 
             if (created)
             {
@@ -177,7 +176,7 @@ namespace AccountingSystem.Services.Implementations
                 _logger.LogWarn($"CurrencyService: Currency '{model.CurrencyName}' was not created because no changes were saved.");
             }
 
-            return await GetCurrencyByIdAsync(currency.Id, cancellationToken);
+            return await GetCurrencyByIdAsync(currency.Id, model.CancellationToken);
         }
 
         public async Task<CurrencyDto> UpdateCurrencyAsync(Guid id, UpdateCurrencyDto model)
@@ -190,11 +189,9 @@ namespace AccountingSystem.Services.Implementations
 
             _logger.LogDebug($"CurrencyService: UpdateCurrencyAsync started for currency ID {id}.");
 
-            var cancellationToken = model.CancellationToken;
-
             var currency = await _unitOfWork.Repository<Currency>()
                 .Select()
-                .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+                .FirstOrDefaultAsync(c => c.Id == id, model.CancellationToken);
 
             if (currency == null)
             {
@@ -214,7 +211,7 @@ namespace AccountingSystem.Services.Implementations
                     currency.IsActive != model.IsActive;
 
                 if (hasChangedProtectedData &&
-                    await HasTransactionsAsync(currency.Id, cancellationToken))
+                    await HasTransactionsAsync(currency.Id, model.CancellationToken))
                 {
                     _logger.LogWarn(
                         $"CurrencyService: Currency with ID {currency.Id} cannot be updated because it is the main currency " +
@@ -229,10 +226,10 @@ namespace AccountingSystem.Services.Implementations
                 // تعيين عملة أخرى كرئيسية.
                 // يجب التأكد من إمكانية إلغاء رئاسة العملة الرئيسية الحالية.
                 if (await DemoteCurrentMainCurrencyAsync(
-                        id, "تعيين عملة أخرى كعملة رئيسية", cancellationToken))
+                        id, "تعيين عملة أخرى كعملة رئيسية", model.CancellationToken))
                 {
                     // حفظ إلغاء الرئاسة أولاً لتجنب تعارض الفهرس الفريد.
-                    await _unitOfWork.SaveChangesAsync(cancellationToken);
+                    await _unitOfWork.SaveChangesAsync(model.CancellationToken);
                 }
             }
 
@@ -247,10 +244,10 @@ namespace AccountingSystem.Services.Implementations
 
             _unitOfWork.Repository<Currency>().Update(currency);
 
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(model.CancellationToken);
 
             _logger.LogInfo($"CurrencyService: Currency with ID {currency.Id} updated successfully.");
-            return await GetCurrencyByIdAsync(currency.Id, cancellationToken);
+            return await GetCurrencyByIdAsync(currency.Id, model.CancellationToken);
         }
 
         /// <summary>

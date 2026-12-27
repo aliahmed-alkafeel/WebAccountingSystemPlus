@@ -21,7 +21,7 @@ const defaults = {
   VTextarea: field,
   VSelect: field,
   VAutocomplete: field,
-  VCheckbox: { color: 'primary', density: 'compact' },
+  VSwitch: { color: 'primary', density: 'compact', inset: 'material', hideDetails: true },
 }
 const saving = ref(false)
 const formKey = ref(0)
@@ -125,10 +125,10 @@ async function save(event: SubmitEventPromise) {
   .insert-fields :deep(> :not(.half)) {
     grid-column: 1 / -1;
   }
-}
 
-.insert-fields :deep(.v-checkbox) {
-  align-self: center;
+  .insert-fields :deep(> .v-switch.half) {
+    align-self: center;
+  }
 }
 
 .insert-fields :deep(.v-field) {

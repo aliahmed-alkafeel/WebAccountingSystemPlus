@@ -65,9 +65,9 @@ const filters: ListFilter[] = [
 ]
 
 const columns = [
-  { key: 'groupName', title: 'اسم المجموعة', width: 25 },
-  { key: 'groupRoles', title: 'الصلاحيات', width: 50, sortable: false },
-  { key: 'notes', title: 'الملاحظات' },
+  { key: 'groupName', title: 'اسم المجموعة', width: 23 },
+  { key: 'groupRoles', title: 'الصلاحيات', width: 54 },
+  { key: 'notes', title: 'الملاحظات', width: 23 },
 ]
 </script>
 
@@ -90,16 +90,18 @@ const columns = [
       <v-alert v-else-if="roles.options.errorMessages" type="error" variant="tonal">
         {{ roles.options.errorMessages }}
       </v-alert>
-      <fieldset v-else class="border-0 pa-0">
+      <fieldset v-else class="border-0 ma-0 pa-0">
         <legend class="font-weight-bold mb-1">الصلاحيات</legend>
-        <div v-for="(row, page) in roleRows" :key="page" class="d-flex">
+        <div v-for="(row, page) in roleRows" :key="page" class="permission-options">
           <v-checkbox
             v-for="role in row"
             :key="role.id"
             v-model="form.data.roleIds"
+            multiple
             :value="role.id"
             :label="role.roleName"
-            class="w-50"
+            color="primary"
+            density="compact"
             hide-details
           />
         </div>
@@ -138,3 +140,13 @@ const columns = [
     </EntityList>
   </section>
 </template>
+
+<style scoped>
+@media (min-width: 600px) {
+  .permission-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 1rem;
+  }
+}
+</style>

@@ -38,15 +38,15 @@ const filters: ListFilter[] = [
 ]
 
 const columns: Column[] = [
-  { key: 'billNumber', title: 'رقم الفاتورة', width: 11 },
+  { key: 'billNumber', title: 'رقم الفاتورة', width: 10 },
   { key: 'billType', title: 'النوع', width: 8 },
-  { key: 'accountTree.accountName', title: 'الحساب', width: 16 },
-  { key: 'date', title: 'التاريخ', width: 13, value: row => formatDate(row.date) },
-  { key: 'totalAmount', title: 'الإجمالي', width: 11, sortable: false },
-  { key: 'currency.currencySymbol', title: 'العملة', width: 8, sortable: false },
-  { key: 'currencyEqualValue', title: 'سعر الصرف', width: 11, sortable: false },
-  { key: 'createdUserName', title: 'أُنشئت بواسطة', width: 12, sortable: false, value: row => String(row.createdUserName ?? '—') },
-  { key: 'notes', title: 'الملاحظات', sortable: false },
+  { key: 'accountTree.accountName', title: 'الحساب', width: 14 },
+  { key: 'date', title: 'التاريخ', width: 14, value: row => formatDate(row.date) },
+  { key: 'totalAmount', title: 'الإجمالي', width: 13 },
+  { key: 'currency.currencySymbol', title: 'العملة', width: 8 },
+  { key: 'currencyEqualValue', title: 'سعر الصرف', width: 10 },
+  { key: 'createdUserName', title: 'أُنشئت بواسطة', width: 11, value: row => String(row.createdUserName ?? '—') },
+  { key: 'notes', title: 'الملاحظات', width: 11 },
 ]
 </script>
 

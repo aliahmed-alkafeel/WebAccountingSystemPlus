@@ -35,15 +35,15 @@ namespace AccountingSystem.Services.Implementations
             if (filter.IsActive is bool isActive)
                 query = query.Where(category => category.IsActive == isActive);
 
-            var ordered = filter.Sort switch
+            var ordered = filter.SortBy switch
             {
-                "name_desc" => query.OrderByDescending(category => category.Name),
-                "notes_asc" => query.OrderBy(category => category.Notes),
-                "notes_desc" => query.OrderByDescending(category => category.Notes),
+                "name" => query.OrderByDirection(category => category.Name, filter.SortOrder),
+                "isActive" => query.OrderByDirection(category => category.IsActive, filter.SortOrder),
+                "notes" => query.OrderByDirection(category => category.Notes, filter.SortOrder),
                 _ => query.OrderBy(category => category.Name)
             };
 
-            return ordered.ThenBy(category => category.Id).ToPagedResultAsync(filter, category => new CategoryDto
+            return ordered.ToPagedResultAsync(filter, category => new CategoryDto
             {
                 Id = category.Id,
                 CreatedUserId = category.CreatedById ?? Guid.Empty,
@@ -110,8 +110,6 @@ namespace AccountingSystem.Services.Implementations
 
             _logger.LogDebug($"CategoryService: CreateCategoryAsync started for category '{model.Name}'.");
 
-            var cancellationToken = model.CancellationToken;
-
             var category = new Category
             {
                 Name = model.Name,
@@ -119,9 +117,9 @@ namespace AccountingSystem.Services.Implementations
                 Notes = model.Notes
             };
 
-            await _unitOfWork.Repository<Category>().AddAsync(category, cancellationToken);
+            await _unitOfWork.Repository<Category>().AddAsync(category, model.CancellationToken);
 
-            var created = await _unitOfWork.SaveChangesAsync(cancellationToken) > 0;
+            var created = await _unitOfWork.SaveChangesAsync(model.CancellationToken) > 0;
 
             if (created)
             {
@@ -132,7 +130,7 @@ namespace AccountingSystem.Services.Implementations
                 _logger.LogWarn($"CategoryService: Category '{model.Name}' was not created because no changes were saved.");
             }
 
-            return await GetCategoryByIdAsync(category.Id, cancellationToken);
+            return await GetCategoryByIdAsync(category.Id, model.CancellationToken);
         }
 
         public async Task<CategoryDto> UpdateCategoryAsync(Guid id, UpdateCategoryDto model)
@@ -145,11 +143,9 @@ namespace AccountingSystem.Services.Implementations
 
             _logger.LogDebug($"CategoryService: UpdateCategoryAsync started for category ID {id}.");
 
-            var cancellationToken = model.CancellationToken;
-
             var category = await _unitOfWork.Repository<Category>()
                 .Select()
-                .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+                .FirstOrDefaultAsync(c => c.Id == id, model.CancellationToken);
 
             if (category == null)
             {
@@ -171,7 +167,7 @@ namespace AccountingSystem.Services.Implementations
                 var items = await _unitOfWork.Repository<Item>()
                 .Select()
                 .Where(i => i.CategoryGuid == category.Id)
-                .ToListAsync(cancellationToken);
+                .ToListAsync(model.CancellationToken);
 
                 foreach (var item in items)
                 {
@@ -183,10 +179,10 @@ namespace AccountingSystem.Services.Implementations
                     _unitOfWork.Repository<Item>().Update(item);
                 }
             }
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(model.CancellationToken);
 
             _logger.LogInfo($"CategoryService: Category with ID {category.Id} updated successfully.");
-            return await GetCategoryByIdAsync(category.Id, cancellationToken);
+            return await GetCategoryByIdAsync(category.Id, model.CancellationToken);
         }
 
         public async Task<CategoryDto> DeleteCategoryAsync(Guid modelId, CancellationToken cancellationToken = default)

@@ -50,11 +50,9 @@ namespace RestaurantManagement.Areas.Dashboard.Services
 
             _logger.LogDebug($"GroupService: CreateGroupAsync started for group '{model.GroupName}'.");
 
-            var cancellationToken = model.CancellationToken;
-
             var hasRepeatedName = await _unitOfWork.Repository<Group>()
                 .NoTrackingSelect()
-                .AnyAsync(g => g.GroupName == model.GroupName, cancellationToken);
+                .AnyAsync(g => g.GroupName == model.GroupName, model.CancellationToken);
 
             if (hasRepeatedName)
             {
@@ -70,7 +68,7 @@ namespace RestaurantManagement.Areas.Dashboard.Services
             var roles = await _unitOfWork.Repository<Role>()
                 .NoTrackingSelect()
                 .Where(r => roleIds.Contains(r.Id))
-                .ToListAsync(cancellationToken);
+                .ToListAsync(model.CancellationToken);
 
             var group = new Group
             {
@@ -79,7 +77,7 @@ namespace RestaurantManagement.Areas.Dashboard.Services
                 Notes = model.Notes
             };
 
-            await _unitOfWork.Repository<Group>().AddAsync(group, cancellationToken);
+            await _unitOfWork.Repository<Group>().AddAsync(group, model.CancellationToken);
 
             foreach (var role in roles)
             {
@@ -87,10 +85,10 @@ namespace RestaurantManagement.Areas.Dashboard.Services
                 {
                     GroupGuid = group.Id,
                     RoleGuid = role.Id
-                }, cancellationToken);
+                }, model.CancellationToken);
             }
 
-            var created = await _unitOfWork.SaveChangesAsync(cancellationToken) > 0;
+            var created = await _unitOfWork.SaveChangesAsync(model.CancellationToken) > 0;
 
             if (created)
             {
@@ -101,7 +99,7 @@ namespace RestaurantManagement.Areas.Dashboard.Services
                 _logger.LogWarn($"GroupService: Group '{model.GroupName}' was not created because no changes were saved.");
             }
 
-            return await GetGroupByIdAsync(group.Id, cancellationToken);
+            return await GetGroupByIdAsync(group.Id, model.CancellationToken);
         }
 
         public async Task<GroupDto> DeleteGroupAsync(Guid id, CancellationToken cancellationToken = default)
@@ -171,15 +169,17 @@ namespace RestaurantManagement.Areas.Dashboard.Services
                 query = query.Where(group => group.GroupRoles.Any(link =>
                     !link.IsDeleted && !link.Role.IsDeleted && link.Role.RoleName.Contains(roleName)));
 
-            var ordered = filter.Sort switch
+            var ordered = filter.SortBy switch
             {
-                "groupName_desc" => query.OrderByDescending(group => group.GroupName),
-                "notes_asc" => query.OrderBy(group => group.Notes),
-                "notes_desc" => query.OrderByDescending(group => group.Notes),
+                "groupName" => query.OrderByDirection(group => group.GroupName, filter.SortOrder),
+                "groupRoles" => query.OrderByDirection(group => group.GroupRoles
+                    .Where(link => !link.IsDeleted && !link.Role.IsDeleted)
+                    .Select(link => link.Role.RoleName).Distinct().Count(), filter.SortOrder),
+                "notes" => query.OrderByDirection(group => group.Notes, filter.SortOrder),
                 _ => query.OrderBy(group => group.GroupName)
             };
 
-            return ordered.ThenBy(group => group.Id).ToPagedResultAsync(filter, group => new GroupDto
+            return ordered.ToPagedResultAsync(filter, group => new GroupDto
             {
                 Id = group.Id,
                 CreatedUserId = group.CreatedById ?? Guid.Empty,
@@ -282,10 +282,8 @@ namespace RestaurantManagement.Areas.Dashboard.Services
 
             _logger.LogDebug($"GroupService: UpdateGroupAsync started for group ID {id}.");
 
-            var cancellationToken = model.CancellationToken;
-
             var group = await _unitOfWork.Repository<Group>()
-                .GetByIdAsync(id, cancellationToken);
+                .GetByIdAsync(id, model.CancellationToken);
 
             if (group is null)
             {
@@ -308,7 +306,7 @@ namespace RestaurantManagement.Areas.Dashboard.Services
                 .AnyAsync(g =>
                     g.Id != id &&
                     g.GroupName == model.GroupName,
-                    cancellationToken);
+                    model.CancellationToken);
 
             if (hasRepeatedName)
             {
@@ -327,12 +325,12 @@ namespace RestaurantManagement.Areas.Dashboard.Services
             var roles = await _unitOfWork.Repository<Role>()
                 .NoTrackingSelect()
                 .Where(r => roleIds.Contains(r.Id))
-                .ToListAsync(cancellationToken);
+                .ToListAsync(model.CancellationToken);
 
             var oldGroupRoles = await _unitOfWork.Repository<GroupRole>()
                 .Select()
                 .Where(gr => gr.GroupGuid == group.Id)
-                .ToListAsync(cancellationToken);
+                .ToListAsync(model.CancellationToken);
 
             var rolesToDelete = oldGroupRoles
                 .Where(gr => !roles.Any(r => r.Id == gr.RoleGuid))
@@ -356,16 +354,16 @@ namespace RestaurantManagement.Areas.Dashboard.Services
                     {
                         GroupGuid = group.Id,
                         RoleGuid = role.Id
-                    }, cancellationToken);
+                    }, model.CancellationToken);
                 }
             }
 
             _unitOfWork.Repository<Group>().Update(group);
 
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(model.CancellationToken);
 
             _logger.LogInfo($"GroupService: Group with ID {group.Id} updated successfully.");
-            return await GetGroupByIdAsync(group.Id, cancellationToken);
+            return await GetGroupByIdAsync(group.Id, model.CancellationToken);
         }
 
         private static GroupDto ToDto(Group group)

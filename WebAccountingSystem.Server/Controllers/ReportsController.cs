@@ -20,8 +20,9 @@ namespace AccountingSystem.Controllers
             var until = to.AddMinutes(1);
             var bills = await reports.GetBillsAsync(from, until, cancellationToken);
             var vouchers = await reports.GetVouchersAsync(from, until, cancellationToken);
+            var topCurrencies = await reports.GetTopCurrenciesAsync(from, until, cancellationToken);
 
-            return Ok(new { bills, vouchers });
+            return Ok(new { bills, vouchers, topCurrencies });
         }
     }
 }

@@ -54,23 +54,9 @@ namespace AccountingSystem.Services.Implementations
                 query = query.Where(voucher => voucher.Date < dayAfter);
             }
 
-            var ordered = filter.Sort switch
-            {
-                "voucherNumber_asc" => query.OrderBy(voucher => voucher.VoucherNumber),
-                "voucherNumber_desc" => query.OrderByDescending(voucher => voucher.VoucherNumber),
-                "voucherType_asc" => query.OrderBy(voucher => voucher.VoucherType),
-                "voucherType_desc" => query.OrderByDescending(voucher => voucher.VoucherType),
-                "amount_asc" => query.OrderBy(voucher => voucher.Amount),
-                "amount_desc" => query.OrderByDescending(voucher => voucher.Amount),
-                "currency.currencySymbol_asc" => query.OrderBy(voucher => voucher.Currency.CurrencySymbol),
-                "currency.currencySymbol_desc" => query.OrderByDescending(voucher => voucher.Currency.CurrencySymbol),
-                "date_asc" => query.OrderBy(voucher => voucher.Date),
-                _ => query.OrderByDescending(voucher => voucher.Date)
-            };
-
             var employees = _unitOfWork.Repository<Employee>().NoTrackingSelect(DeletedStatus.All);
 
-            return ordered.ThenBy(voucher => voucher.Id).ToPagedResultAsync(filter, voucher => new VoucherDto
+            var vouchers = query.Select(voucher => new VoucherDto
             {
                 Id = voucher.Id,
                 CreatedUserId = voucher.CreatedById ?? Guid.Empty,
@@ -96,6 +82,22 @@ namespace AccountingSystem.Services.Implementations
                     CurrencySymbol = voucher.Currency.CurrencySymbol
                 }
             });
+
+            var ordered = filter.SortBy switch
+            {
+                "voucherNumber" => vouchers.OrderByDirection(voucher => voucher.VoucherNumber, filter.SortOrder),
+                "voucherType" => vouchers.OrderByDirection(voucher => voucher.VoucherType, filter.SortOrder),
+                "accountTree.accountName" => vouchers.OrderByDirection(voucher => voucher.AccountTree.AccountName, filter.SortOrder),
+                "date" => vouchers.OrderByDirection(voucher => voucher.Date, filter.SortOrder),
+                "amount" => vouchers.OrderByDirection(voucher => voucher.Amount, filter.SortOrder),
+                "currency.currencySymbol" => vouchers.OrderByDirection(voucher => voucher.Currency.CurrencySymbol, filter.SortOrder),
+                "currencyEqualValue" => vouchers.OrderByDirection(voucher => voucher.CurrencyEqualValue, filter.SortOrder),
+                "createdUserName" => vouchers.OrderByDirection(voucher => voucher.CreatedUserName, filter.SortOrder),
+                "notes" => vouchers.OrderByDirection(voucher => voucher.Notes, filter.SortOrder),
+                _ => vouchers.OrderByDescending(voucher => voucher.Date)
+            };
+
+            return ordered.ToPagedResultAsync(filter, voucher => voucher);
         }
 
         public async Task<List<VoucherDto>> GetAllVouchersAsync(CancellationToken cancellationToken = default)
@@ -188,12 +190,10 @@ namespace AccountingSystem.Services.Implementations
                 $"VoucherService: CreateVoucherAsync started for voucher type '{model.VoucherType}', " +
                 $"amount {model.Amount}, currency ID {model.CurrencyGuid}, account tree ID {model.AccountTreeGuid}.");
 
-            var cancellationToken = model.CancellationToken;
-
-            await _currencyService.EnsureExactlyOneMainCurrencyAsync("إضافة السند", cancellationToken);
+            await _currencyService.EnsureExactlyOneMainCurrencyAsync("إضافة السند", model.CancellationToken);
 
             var currency = await _currencyService.GetCurrencyWithValidExchangeRateAsync(
-                model.CurrencyGuid, model.CurrencyEqualValue, cancellationToken);
+                model.CurrencyGuid, model.CurrencyEqualValue, model.CancellationToken);
 
             if (currency.CurrencyEqual <= 0)
             {
@@ -203,10 +203,10 @@ namespace AccountingSystem.Services.Implementations
             }
             var voucherNumber = await GenerateVoucherNumberAsync(
             model.VoucherType,
-            cancellationToken
+            model.CancellationToken
             );
             if (model.AccountTreeGuid == null) throw new ConflictException("معرف الحساب غير مرفق");
-            await _unitOfWork.ValidateActiveLeafAsync(model.AccountTreeGuid.Value, cancellationToken);
+            await _unitOfWork.ValidateActiveLeafAsync(model.AccountTreeGuid.Value, model.CancellationToken);
 
             var voucher = new Voucher
             {
@@ -220,9 +220,9 @@ namespace AccountingSystem.Services.Implementations
                 Notes = model.Notes
             };
 
-            await _unitOfWork.Repository<Voucher>().AddAsync(voucher, cancellationToken);
+            await _unitOfWork.Repository<Voucher>().AddAsync(voucher, model.CancellationToken);
 
-            var created = await _unitOfWork.SaveChangesAsync(cancellationToken) > 0;
+            var created = await _unitOfWork.SaveChangesAsync(model.CancellationToken) > 0;
 
             if (created)
             {
@@ -234,7 +234,7 @@ namespace AccountingSystem.Services.Implementations
                 _logger.LogWarn($"VoucherService: Voucher with number '{voucher.VoucherNumber}' was not created because no changes were saved.");
             }
 
-            return await GetVoucherByIdAsync(voucher.Id, cancellationToken);
+            return await GetVoucherByIdAsync(voucher.Id, model.CancellationToken);
         }
 
         public async Task<VoucherDto> UpdateVoucherAsync(Guid id, UpdateVoucherDto model)
@@ -247,11 +247,9 @@ namespace AccountingSystem.Services.Implementations
 
             _logger.LogDebug($"VoucherService: UpdateVoucherAsync started for voucher ID {id}.");
 
-            var cancellationToken = model.CancellationToken;
-
             var voucher = await _unitOfWork.Repository<Voucher>()
                 .Select()
-                .FirstOrDefaultAsync(v => v.Id == id, cancellationToken);
+                .FirstOrDefaultAsync(v => v.Id == id, model.CancellationToken);
 
             if (voucher == null)
             {
@@ -260,8 +258,8 @@ namespace AccountingSystem.Services.Implementations
             }
             if (model.AccountTreeGuid == null) throw new ConflictException("معرف الحساب غير مرفق");
             await _currencyService.GetCurrencyWithValidExchangeRateAsync(
-                model.CurrencyGuid, model.CurrencyEqualValue, cancellationToken, voucher.CurrencyGuid);
-            await _unitOfWork.ValidateActiveLeafAsync(model.AccountTreeGuid.Value, cancellationToken, voucher.AccountTreeGuid);
+                model.CurrencyGuid, model.CurrencyEqualValue, model.CancellationToken, voucher.CurrencyGuid);
+            await _unitOfWork.ValidateActiveLeafAsync(model.AccountTreeGuid.Value, model.CancellationToken, voucher.AccountTreeGuid);
 
             voucher.VoucherNumber = model.VoucherNumber;
             voucher.VoucherType = model.VoucherType;
@@ -273,10 +271,10 @@ namespace AccountingSystem.Services.Implementations
             voucher.Notes = model.Notes;
 
             _unitOfWork.Repository<Voucher>().Update(voucher);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(model.CancellationToken);
 
             _logger.LogInfo($"VoucherService: Voucher with ID {voucher.Id} updated successfully.");
-            return await GetVoucherByIdAsync(voucher.Id, cancellationToken);
+            return await GetVoucherByIdAsync(voucher.Id, model.CancellationToken);
         }
 
 

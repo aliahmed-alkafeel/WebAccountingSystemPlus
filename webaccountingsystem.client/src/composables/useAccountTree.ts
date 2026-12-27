@@ -6,7 +6,7 @@ import {
 import api from '@/services/api'
 import type { ListParams, PagedResponse, Row } from '@/components/shared/EntityList.vue'
 
-type Account = Row & {
+type Account = {
   id: string
   parentGuid: string | null
   accountCode: string
@@ -28,7 +28,6 @@ export function useAccountTree() {
   const pending = shallowReactive(new Map<string, AbortController>())
   const failed = reactive(new Set<string>())
   const filtered = ref(false)
-
   let endpoint = ''
   let params: ListParams = {}
 

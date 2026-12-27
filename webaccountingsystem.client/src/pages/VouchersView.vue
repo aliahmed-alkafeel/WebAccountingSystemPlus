@@ -109,14 +109,14 @@ const filters: ListFilter[] = [
 
 const columns: Column[] = [
   { key: 'voucherNumber', title: 'رقم السند', width: 11 },
-  { key: 'voucherType', title: 'النوع', width: 10 },
-  { key: 'accountTree.accountName', title: 'الحساب', width: 16, sortable: false },
-  { key: 'date', title: 'التاريخ', width: 13, value: row => formatDate(row.date) },
-  { key: 'amount', title: 'المبلغ', width: 10 },
+  { key: 'voucherType', title: 'النوع', width: 9 },
+  { key: 'accountTree.accountName', title: 'الحساب', width: 13 },
+  { key: 'date', title: 'التاريخ', width: 15, value: row => formatDate(row.date) },
+  { key: 'amount', title: 'المبلغ', width: 12 },
   { key: 'currency.currencySymbol', title: 'العملة', width: 8 },
-  { key: 'currencyEqualValue', title: 'سعر الصرف', width: 11, sortable: false },
-  { key: 'createdUserName', title: 'أُنشئ بواسطة', width: 12, sortable: false, value: row => String(row.createdUserName ?? '—') },
-  { key: 'notes', title: 'الملاحظات', sortable: false },
+  { key: 'currencyEqualValue', title: 'سعر الصرف', width: 10 },
+  { key: 'createdUserName', title: 'أُنشئ بواسطة', width: 11, value: row => String(row.createdUserName ?? '—') },
+  { key: 'notes', title: 'الملاحظات', width: 10 },
 ]
 </script>
 
@@ -135,7 +135,6 @@ const columns: Column[] = [
       @saved="rememberSelection(); list?.reload()"
     >
       <v-select
-        class="half"
         v-model="form.data.voucherType"
         :items="['سند قبض', 'سند صرف']"
         label="نوع السند"
@@ -148,7 +147,6 @@ const columns: Column[] = [
         :rules="voucherRules.date"
       />
       <v-autocomplete
-        class="half"
         v-model="form.data.accountTreeGuid"
         v-bind="accounts.options"
         :items="leafAccounts"
@@ -156,15 +154,7 @@ const columns: Column[] = [
         label="الحساب"
         :rules="voucherRules.accountTreeGuid"
       />
-      <v-text-field
-        class="half"
-        v-model.number="form.data.amount"
-        type="number"
-        label="المبلغ"
-        :rules="voucherRules.amount"
-      />
       <v-autocomplete
-        class="half"
         :model-value="selectedCurrency?.id ?? null"
         v-bind="currencies.options"
         :items="currencyOptions"
@@ -172,6 +162,13 @@ const columns: Column[] = [
         label="العملة"
         :rules="voucherRules.currencyGuid"
         @update:model-value="selectCurrency"
+      />
+      <v-text-field
+        class="half"
+        v-model.number="form.data.amount"
+        type="number"
+        label="المبلغ"
+        :rules="voucherRules.amount"
       />
       <v-text-field
         class="half"

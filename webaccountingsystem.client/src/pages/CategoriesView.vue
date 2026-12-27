@@ -23,12 +23,12 @@ const filters: ListFilter[] = [
 ]
 
 const columns: Column[] = [
-  { key: 'name', title: 'اسم الصنف', width: 35 },
+  { key: 'name', title: 'اسم الصنف', width: 44 },
   {
-    key: 'isActive', title: 'الحالة', width: 18, sortable: false,
+    key: 'isActive', title: 'الحالة', width: 13,
     value: row => formatStatus(row.isActive),
   },
-  { key: 'notes', title: 'الملاحظات' },
+  { key: 'notes', title: 'الملاحظات', width: 43 },
 ]
 </script>
 
@@ -46,12 +46,11 @@ const columns: Column[] = [
       @saved="list?.reload()">
 
       <v-text-field
-        class="half"
         v-model="form.data.name"
         label="اسم الصنف"
         :rules="categoryRules.name"/>
 
-      <v-checkbox class="half" v-model="form.data.isActive" label="فعّال" hide-details />
+      <v-switch v-model="form.data.isActive" label="فعّال" />
       <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="categoryRules.notes" />
     </EntityForm>
     <DeleteEntity

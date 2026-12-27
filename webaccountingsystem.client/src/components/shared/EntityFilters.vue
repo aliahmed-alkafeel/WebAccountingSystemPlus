@@ -24,6 +24,7 @@ const props = defineProps<{
 const emit = defineEmits<{ apply: [query: ListQuery] }>()
 const search = ref<string | null>(null)
 const filterValues = ref<Record<string, string | number | boolean | null>>({})
+const hasAppliedFilters = ref(false)
 
 async function applyFilters(event: SubmitEventPromise) {
   if (!(await event).valid) return
@@ -37,12 +38,14 @@ async function applyFilters(event: SubmitEventPromise) {
     const value = typeof input === 'string' ? input.trim() : input
     if (value != null && value !== '') query[key] = value
   }
+  hasAppliedFilters.value = Object.keys(query).length > 0
   emit('apply', query)
 }
 
 function clearFilters() {
   search.value = null
   filterValues.value = {}
+  hasAppliedFilters.value = false
   emit('apply', {})
 }
 </script>
@@ -50,47 +53,55 @@ function clearFilters() {
 <template>
   <v-form v-if="searchLabel || filters.length" class="entity-filters mb-4" @submit.prevent="applyFilters">
     <v-row align="center" density="comfortable">
-      <v-col v-if="searchLabel"  cols="12" sm="6" md="2">
+      <v-col v-if="searchLabel" cols="12" sm="4" md="3">
         <EntitySearch v-model="search" :label="searchLabel" />
       </v-col>
-      <v-col v-for="filter in filters" :key="filter.key" cols="12" sm="6" md="auto">
-        <v-select
-          v-if="filter.type === 'boolean'"
-          v-model="filterValues[filter.key]"
-          :label="filter.label"
-          color="primary"
-          :items="[
+      <v-col v-for="filter in filters" :key="filter.key" cols="12" sm="4" md="2">
+        <v-select v-if="filter.type === 'boolean'"
+                  v-model="filterValues[filter.key]"
+                  :label="filter.label"
+                  color="primary"
+                  :items="[
             { title: filter.trueLabel ?? 'نعم', value: true },
             { title: filter.falseLabel ?? 'لا', value: false },
           ]"
-          density="compact"
-          variant="outlined"
-          clearable
-          hide-details
-        />
-        <v-text-field
-          v-else
-          v-model="filterValues[filter.key]"
-          :label="filter.label"
-          color="primary"
-          :type="filter.type ?? 'text'"
-          :validation-value="filterValues[filter.key] ?? ''"
-          :rules="filter.key === 'toDate'
+                  density="compact"
+                  variant="outlined"
+                  clearable
+                  hide-details />
+        <v-text-field v-else
+                      v-model="filterValues[filter.key]"
+                      :label="filter.label"
+                      color="primary"
+                      :type="filter.type ?? 'text'"
+                      :validation-value="filterValues[filter.key] ?? ''"
+                      :rules="filter.key === 'toDate'
             ? filterRules.toDate(filterValues.fromDate)
             : filter.key === 'maxPrice'
               ? filterRules.maxPrice(filterValues.minPrice)
               : filter.rules"
-          :step="filter.type === 'number' ? 'any' : undefined"
-          density="compact"
-          variant="outlined"
-          clearable
-          hide-details="auto" />
+                      :step="filter.type === 'number' ? 'any' : undefined"
+                      density="compact"
+                      variant="outlined"
+                      clearable
+                      hide-details="auto" />
       </v-col>
-      <v-col cols="12" md="auto" class="d-flex flex-wrap ga-2">
-        <v-btn type="button" color="secondary" rounded="lg" variant="text" @click="clearFilters">
-          مسح الفلاتر
+      <v-col cols="12" md="auto" class="d-flex align-center ga-2">
+        <v-btn type="submit"
+               color="primary"
+               rounded="lg"
+               variant="flat">
+          بحث
         </v-btn>
-        <v-btn type="submit" color="primary" rounded="lg" variant="flat">بحث</v-btn>
+
+        <v-btn v-if="hasAppliedFilters"
+               type="button"
+               icon="mdi-filter-remove"
+               variant="text"
+               color="secondary"
+               title="مسح الفلاتر"
+               aria-label="مسح الفلاتر"
+               @click="clearFilters" />
       </v-col>
     </v-row>
   </v-form>

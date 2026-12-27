@@ -20,9 +20,9 @@ type Report = {
       receipts: number
       payments: number
       net: number
-      topAccounts: { code: string; name: string; amount: number }[]
     }[]
   } | null
+  topCurrencies: { currencyId: string; currency: string; billCount: number; voucherCount: number; count: number }[]
 }
 
 const dates = useDate()
@@ -86,10 +86,6 @@ async function loadReport() {
 
 watch(period, selectPeriod, { immediate: true })
 onUnmounted(() => request?.abort())
-
-const paymentGroups = computed(() =>
-  report.value?.vouchers?.cashFlow.filter(flow => flow.topAccounts.length) ?? []
-)
 
 const cards = computed(() => {
   const bills = report.value?.bills
@@ -221,23 +217,20 @@ const cards = computed(() => {
           <div v-else class="empty"><v-icon icon="mdi-shape-outline" />لا توجد مبيعات في هذه الفترة.</div>
         </article>
 
-        <article v-if="report.vouchers" class="panel">
-          <h2><v-icon icon="mdi-bank-transfer-out" color="primary" class="me-2" />الحسابات الأعلى صرفًا</h2>
-          <div v-for="group in paymentGroups" :key="group.currency" class="mt-4">
-            <v-chip color="primary" size="small" label>{{ group.currency }}</v-chip>
-            <ol class="ranking">
-              <li v-for="(account, index) in group.topAccounts" :key="account.code">
-                <v-avatar color="primary" variant="tonal" size="30" class="text-body-2">{{ index + 1 }}</v-avatar>
-                <div>
-                  {{ account.name }}
-                  <small>رمز الحساب <bdi>{{ account.code }}</bdi></small>
-                </div>
-                <strong><bdi>{{ numbers.format(account.amount) }}</bdi></strong>
-              </li>
-            </ol>
-          </div>
-          <div v-if="!paymentGroups.length" class="empty">
-            <v-icon icon="mdi-bank-transfer-out" />لا توجد سندات صرف في هذه الفترة.
+        <article class="panel">
+          <h2><v-icon icon="mdi-cash-multiple" color="primary" class="me-2" />العملات الأكثر استخدامًا</h2>
+          <ol v-if="report.topCurrencies.length" class="ranking">
+            <li v-for="(currency, index) in report.topCurrencies" :key="currency.currencyId">
+              <v-avatar color="primary" variant="tonal" size="30" class="text-body-2">{{ index + 1 }}</v-avatar>
+              <div>
+                {{ currency.currency }}
+                <small>فواتير <bdi>{{ numbers.format(currency.billCount) }}</bdi> · سندات <bdi>{{ numbers.format(currency.voucherCount) }}</bdi></small>
+              </div>
+              <strong><bdi>{{ numbers.format(currency.count) }}</bdi> معاملة</strong>
+            </li>
+          </ol>
+          <div v-else class="empty">
+            <v-icon icon="mdi-cash-multiple" />لا توجد فواتير أو سندات في هذه الفترة.
           </div>
         </article>
       </div>

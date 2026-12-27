@@ -1,6 +1,4 @@
-
 using AccountingSystem.Services.Interfaces;
-using AccountingSystem.Data;
 using AccountingSystem.Repositories.Interfaces;
 using AccountingSystem.DTOs;
 using AccountingSystem.Entities;
@@ -23,13 +21,11 @@ namespace AccountingSystem.Services.Implementations
     public class AccountsTreesService : IAccountsTreeService
     {
         private readonly IUnitOfWork _unitOfWork;
-        private readonly AccountantDbContext _context;
         private readonly ILoggerManager _logger;
 
-        public AccountsTreesService(IUnitOfWork unitOfWork, ILoggerManager logger, AccountantDbContext context)
+        public AccountsTreesService(IUnitOfWork unitOfWork, ILoggerManager logger)
         {
             _unitOfWork = unitOfWork;
-            _context = context;
             _logger = logger;
         }
 
@@ -57,14 +53,16 @@ namespace AccountingSystem.Services.Implementations
                     query = query.Where(account => account.IsLeaf == isLeaf);
             }
 
-            var ordered = filter.Sort switch
+            var ordered = filter.SortBy switch
             {
-                "accountCode_asc" => query.OrderBy(account => account.AccountCode),
-                "accountCode_desc" => query.OrderByDescending(account => account.AccountCode),
-                "accountName_asc" => query.OrderBy(account => account.AccountName),
-                "accountName_desc" => query.OrderByDescending(account => account.AccountName),
-                _ when filter.Tree || filter.ParentGuid.HasValue => query.OrderBy(account => account.AccountCode),
-                _ => query.OrderByDescending(account => account.AccountCode)
+                "accountCode" => query.OrderByDirection(account => account.AccountCode, filter.SortOrder),
+                "accountName" => query.OrderByDirection(account => account.AccountName, filter.SortOrder),
+                "parent.accountName" => query.OrderByDirection(account => account.Parent == null ? null : account.Parent.AccountName, filter.SortOrder),
+                "isLeaf" => query.OrderByDirection(account => account.IsLeaf, filter.SortOrder),
+                "isActive" => query.OrderByDirection(account => account.IsActive, filter.SortOrder),
+                "notes" => query.OrderByDirection(account => account.Notes, filter.SortOrder),
+                _ => query.OrderByDirection(account => account.AccountCode,
+                    filter.Tree || filter.ParentGuid.HasValue ? "asc" : "desc")
             };
 
             Expression<Func<AccountsTree, AccountsTreeDto>> project = account => new AccountsTreeDto
@@ -85,11 +83,10 @@ namespace AccountingSystem.Services.Implementations
                 }
             };
 
-            var sorted = ordered.ThenBy(account => account.Id);
             if (filter.PageSize != -1)
-                return await sorted.ToPagedResultAsync(filter, project);
+                return await ordered.ToPagedResultAsync(filter, project);
 
-            var items = await sorted.Select(project).ToListAsync(filter.CancellationToken);
+            var items = await ordered.Select(project).ToListAsync(filter.CancellationToken);
             return new PagedResultDto<AccountsTreeDto, AccountsTreeFilterDto>
             {
                 Filter = filter,
@@ -101,27 +98,41 @@ namespace AccountingSystem.Services.Implementations
             };
         }
 
-        // نجلب مسارات نتائج البحث أو مسار الأب المقترح دفعة واحدة.
-        private Task<List<Guid>> GetPathIdsAsync(CancellationToken cancellationToken,
-            Guid? accountId = null, string search = "", bool? isActive = null, bool? isLeaf = null) =>
-            _context.Database.SqlQuery<Guid>($"""
-                WITH Paths AS (
-                    SELECT Id, ParentGuid, CAST(CONVERT(char(36), Id) AS varchar(max)) AS Visited
-                    FROM AccountTrees
-                    WHERE IsDeleted = 0
-                      AND ({accountId} IS NULL OR Id = {accountId})
-                      AND ({search} = N'' OR CHARINDEX({search}, AccountCode) > 0 OR CHARINDEX({search}, AccountName) > 0)
-                      AND IsActive = COALESCE({isActive}, IsActive)
-                      AND IsLeaf = COALESCE({isLeaf}, IsLeaf)
-                    UNION ALL
-                    SELECT p.Id, p.ParentGuid, child.Visited + ',' + CONVERT(char(36), p.Id)
-                    FROM AccountTrees p
-                    JOIN Paths child ON p.Id = child.ParentGuid
-                    WHERE p.IsDeleted = 0 AND CHARINDEX(CONVERT(char(36), p.Id), child.Visited) = 0
-                )
-                SELECT DISTINCT Id AS [Value] FROM Paths
-                OPTION (MAXRECURSION 0)
-                """).ToListAsync(cancellationToken);
+        private async Task<List<Guid>> GetPathIdsAsync(
+            CancellationToken cancellationToken,
+            Guid? accountId = null, string search = "",
+            bool? isActive = null, bool? isLeaf = null)
+        {
+            var accounts = _unitOfWork.Repository<AccountsTree>()
+                .NoTrackingSelect()
+                .Where(a => !a.IsDeleted);
+
+            var current = await accounts
+                .Where(a =>
+                    (accountId == null || a.Id == accountId) &&
+                    (search == "" || a.AccountCode.Contains(search) || a.AccountName.Contains(search)) &&
+                    (isActive == null || a.IsActive == isActive) &&
+                    (isLeaf == null || a.IsLeaf == isLeaf))
+                .Select(a => a.Id)
+                .ToListAsync(cancellationToken);
+
+            var result = current.ToHashSet();
+
+            while (current.Count > 0)
+            {
+                var parents = await accounts
+                    .Where(a => current.Contains(a.Id)
+                        && a.Parent != null
+                        && !a.Parent.IsDeleted)
+                    .Select(a => a.Parent!.Id)
+                    .Distinct()
+                    .ToListAsync(cancellationToken);
+
+                current = parents.Where(id => result.Add(id)).ToList();
+            }
+
+            return result.ToList();
+        }
 
         public async Task<List<AccountsTreeDto>> GetAllAccountsAsync(CancellationToken cancellationToken = default)
         {
@@ -190,14 +201,12 @@ namespace AccountingSystem.Services.Implementations
                 $"AccountsTreesService: CreateAccountAsync started for account '{model.AccountCode}' " +
                 $"under parent ID {model.ParentGuid}.");
 
-            var cancellationToken = model.CancellationToken;
-
             // التحقق من الحساب الأب قبل إضافة الحساب الجديد.
             if (model.ParentGuid.HasValue)
             {
                 var parent = await _unitOfWork.Repository<AccountsTree>()
                     .Select()
-                    .FirstOrDefaultAsync(a => a.Id == model.ParentGuid.Value, cancellationToken);
+                    .FirstOrDefaultAsync(a => a.Id == model.ParentGuid.Value, model.CancellationToken);
 
                 if (parent == null)
                 {
@@ -206,7 +215,7 @@ namespace AccountingSystem.Services.Implementations
                 }
 
                 // لا يمكن تحويل حساب مرتبط بحركات مالية إلى حساب أب.
-                await EnsureCanBecomeParentAsync(parent, cancellationToken);
+                await EnsureCanBecomeParentAsync(parent, model.CancellationToken);
 
                 parent.IsLeaf = false;
                 _unitOfWork.Repository<AccountsTree>().Update(parent);
@@ -225,9 +234,9 @@ namespace AccountingSystem.Services.Implementations
                 IsLeaf = true
             };
 
-            await _unitOfWork.Repository<AccountsTree>().AddAsync(account, cancellationToken);
+            await _unitOfWork.Repository<AccountsTree>().AddAsync(account, model.CancellationToken);
 
-            var created = await _unitOfWork.SaveChangesAsync(cancellationToken) > 0;
+            var created = await _unitOfWork.SaveChangesAsync(model.CancellationToken) > 0;
 
             if (created)
             {
@@ -238,7 +247,7 @@ namespace AccountingSystem.Services.Implementations
                 _logger.LogWarn($"AccountsTreesService: Account with code '{model.AccountCode}' was not created because no changes were saved.");
             }
 
-            return await GetAccountByIdAsync(account.Id, cancellationToken);
+            return await GetAccountByIdAsync(account.Id, model.CancellationToken);
         }
 
         public async Task<AccountsTreeDto> UpdateAccountAsync(Guid id, UpdateAccountsTreeDto model)
@@ -251,11 +260,9 @@ namespace AccountingSystem.Services.Implementations
 
             _logger.LogDebug($"AccountsTreesService: UpdateAccountAsync started for account ID {id}.");
 
-            var cancellationToken = model.CancellationToken;
-
             var account = await _unitOfWork.Repository<AccountsTree>()
                 .Select()
-                .FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
+                .FirstOrDefaultAsync(a => a.Id == id, model.CancellationToken);
 
             if (account == null)
             {
@@ -274,11 +281,11 @@ namespace AccountingSystem.Services.Implementations
             if (newParentGuid.HasValue)
             {
                 // منع تكوين دورة في شجرة الحسابات.
-                await EnsureNoCycleAsync(account.Id, newParentGuid.Value, cancellationToken);
+                await EnsureNoCycleAsync(account.Id, newParentGuid.Value, model.CancellationToken);
 
                 newParent = await _unitOfWork.Repository<AccountsTree>()
                     .Select()
-                    .FirstOrDefaultAsync(a => a.Id == newParentGuid.Value, cancellationToken);
+                    .FirstOrDefaultAsync(a => a.Id == newParentGuid.Value, model.CancellationToken);
 
                 if (newParent == null)
                 {
@@ -291,7 +298,7 @@ namespace AccountingSystem.Services.Implementations
             // إلى حساب أب قبل إجراء أي تعديلات.
             if (oldParentGuid != newParentGuid && newParent != null)
             {
-                await EnsureCanBecomeParentAsync(newParent, cancellationToken);
+                await EnsureCanBecomeParentAsync(newParent, model.CancellationToken);
             }
 
             if (oldParentGuid != newParentGuid)
@@ -302,7 +309,7 @@ namespace AccountingSystem.Services.Implementations
                     await RefreshParentLeafAsync(
                         oldParentGuid.Value,
                         excludedChildId: account.Id,
-                        cancellationToken: cancellationToken);
+                        cancellationToken: model.CancellationToken);
                 }
 
                 // تحديث حالة الأب الجديد.
@@ -326,12 +333,12 @@ namespace AccountingSystem.Services.Implementations
 
             // عند إيقاف الحساب، يتم إيقاف جميع الحسابات التابعة له.
             if (!account.IsActive)
-                await DeactivateDescendantAccountsAsync(account.Id, cancellationToken);
+                await DeactivateDescendantAccountsAsync(account.Id, model.CancellationToken);
 
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(model.CancellationToken);
 
             _logger.LogInfo($"AccountsTreesService: Account with ID {account.Id} updated successfully.");
-            return await GetAccountByIdAsync(account.Id, cancellationToken);
+            return await GetAccountByIdAsync(account.Id, model.CancellationToken);
         }
 
         private async Task DeactivateDescendantAccountsAsync(Guid accountId, CancellationToken cancellationToken = default)
@@ -457,9 +464,6 @@ namespace AccountingSystem.Services.Implementations
             _logger.LogDebug($"AccountsTreesService: Refreshed leaf status for parent account ID {parentId} to {parent.IsLeaf}.");
         }
 
-        /// <summary>
-        /// يمنع تحويل حساب مرتبط بفواتير أو سندات إلى حساب أب.
-        /// </summary>
         private async Task EnsureCanBecomeParentAsync(AccountsTree parent, CancellationToken cancellationToken = default)
         {
             if (!parent.IsActive)
@@ -482,9 +486,6 @@ namespace AccountingSystem.Services.Implementations
             }
         }
 
-        /// <summary>
-        /// يمنع جعل الحساب أباً لنفسه أو لأحد أحفاده.
-        /// </summary>
         private async Task EnsureNoCycleAsync(
             Guid accountId,
             Guid newParentId,

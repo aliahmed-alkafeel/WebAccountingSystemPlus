@@ -27,18 +27,18 @@ const filters: ListFilter[] = [
 ]
 
 const columns: Column[] = [
-  { key: 'currencyName', title: 'العملة', width: 23 },
-  { key: 'currencySymbol', title: 'الرمز', width: 12 },
+  { key: 'currencyName', title: 'العملة', width: 25 },
+  { key: 'currencySymbol', title: 'الرمز', width: 10 },
   { key: 'currencyEqual', title: 'سعر الصرف', width: 16 },
   {
-    key: 'isMain', title: 'نوع العملة', width: 16, sortable: false,
+    key: 'isMain', title: 'نوع العملة', width: 13,
     value: row => row.isMain ? 'أساسية' : 'ثانوية',
   },
   {
-    key: 'isActive', title: 'الحالة', width: 14, sortable: false,
+    key: 'isActive', title: 'الحالة', width: 11,
     value: row => formatStatus(row.isActive),
   },
-  { key: 'notes', title: 'الملاحظات', sortable: false },
+  { key: 'notes', title: 'الملاحظات', width: 25 },
 ]
 </script>
 
@@ -56,26 +56,25 @@ const columns: Column[] = [
       @saved="list?.reload()"
     >
       <v-text-field
-        class="half"
         v-model="form.data.currencyName"
         label="اسم العملة"
         :rules="currencyRules.currencyName"
       />
+      <v-switch
+        class="half"
+        v-model="form.data.isMain"
+        label="عملة رئيسية"
+        @update:model-value="main => { if (main) form.data.currencyEqual = 1 }"
+      />
+      <v-switch class="half" v-model="form.data.isActive" label="فعّالة" />
       <v-text-field
         class="half"
         v-model="form.data.currencySymbol"
         label="رمز العملة"
         :rules="currencyRules.currencySymbol"
       />
-      <v-checkbox
-        class="half"
-        v-model="form.data.isMain"
-        label="عملة رئيسية"
-        hide-details
-        @update:model-value="main => { if (main) form.data.currencyEqual = 1 }"
-      />
-      <v-checkbox class="half" v-model="form.data.isActive" label="فعّالة" hide-details />
       <v-text-field
+        class="half"
         v-model.number="form.data.currencyEqual"
         label="سعر الصرف"
         type="number"

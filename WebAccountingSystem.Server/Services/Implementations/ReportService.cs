@@ -63,23 +63,35 @@ namespace AccountingSystem.Services.Implementations
                     Receipts = group.Sum(v => v.VoucherType == VoucherType.Receipt ? (decimal)v.Amount : 0m),
                     Payments = group.Sum(v => v.VoucherType == VoucherType.Payment ? (decimal)v.Amount : 0m),
                     ReceiptCount = group.Count(v => v.VoucherType == VoucherType.Receipt),
-                    PaymentCount = group.Count(v => v.VoucherType == VoucherType.Payment),
-                    TopAccounts = group.Where(v => v.VoucherType == VoucherType.Payment)
-                        .GroupBy(v => new { v.AccountTreeGuid, v.AccountTree.AccountCode, v.AccountTree.AccountName })
-                        .OrderByDescending(account => account.Sum(v => (decimal)v.Amount))
-                        .ThenBy(account => account.Key.AccountCode)
-                        .ThenBy(account => account.Key.AccountTreeGuid)
-                        .Take(5)
-                        .Select(account => new PaymentAccountDto(account.Key.AccountCode,
-                            account.Key.AccountName, account.Sum(v => (decimal)v.Amount)))
-                        .ToList()
+                    PaymentCount = group.Count(v => v.VoucherType == VoucherType.Payment)
                 })
                 .ToListAsync(cancellationToken);
 
             return new VoucherReportDto(
                 totals.Where(t => t.ReceiptCount > 0).Select(t => new ReportTotalDto(t.Currency, t.Receipts, t.ReceiptCount)).ToList(),
                 totals.Where(t => t.PaymentCount > 0).Select(t => new ReportTotalDto(t.Currency, t.Payments, t.PaymentCount)).ToList(),
-                totals.Select(t => new CashFlowDto(t.Currency, t.Receipts, t.Payments, t.TopAccounts)).ToList());
+                totals.Select(t => new CashFlowDto(t.Currency, t.Receipts, t.Payments)).ToList());
+        }
+
+        public Task<List<CurrencyUsageDto>> GetTopCurrenciesAsync(DateTime from, DateTime until, CancellationToken cancellationToken)
+        {
+            var bills = unitOfWork.Repository<Bill>().NoTrackingSelect()
+                .Where(bill => bill.Date >= from && bill.Date < until)
+                .Select(bill => new { bill.CurrencyGuid, bill.Currency.CurrencyName, IsBill = true });
+
+            var vouchers = unitOfWork.Repository<Voucher>().NoTrackingSelect()
+                .Where(voucher => voucher.Date >= from && voucher.Date < until)
+                .Select(voucher => new { voucher.CurrencyGuid, voucher.Currency.CurrencyName, IsBill = false });
+
+            return bills.Concat(vouchers)
+                .GroupBy(row => new { row.CurrencyGuid, row.CurrencyName })
+                .OrderByDescending(group => group.LongCount())
+                .ThenBy(group => group.Key.CurrencyName)
+                .ThenBy(group => group.Key.CurrencyGuid)
+                .Take(5)
+                .Select(group => new CurrencyUsageDto(group.Key.CurrencyGuid, group.Key.CurrencyName,
+                    group.LongCount(row => row.IsBill), group.LongCount(row => !row.IsBill)))
+                .ToListAsync(cancellationToken);
         }
     }
 }

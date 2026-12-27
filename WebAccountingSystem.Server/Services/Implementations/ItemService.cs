@@ -98,21 +98,19 @@ namespace AccountingSystem.Services.Implementations
                 items = items.Where(item => item.IsActive == isActive);
             }
 
-            var orderedItems = filter.Sort switch
+            var orderedItems = filter.SortBy switch
             {
-                "name_desc" => items.OrderByDescending(item => item.Name),
-                "barcode_asc" => items.OrderBy(item => item.Barcode),
-                "barcode_desc" => items.OrderByDescending(item => item.Barcode),
-                "price_asc" => items.OrderBy(item => item.Price),
-                "price_desc" => items.OrderByDescending(item => item.Price),
-                "isActive_asc" => items.OrderBy(item => item.IsActive),
-                "isActive_desc" => items.OrderByDescending(item => item.IsActive),
-                "category.name_asc" => items.OrderBy(item => item.Category.Name),
-                "category.name_desc" => items.OrderByDescending(item => item.Category.Name),
+                "name" => items.OrderByDirection(item => item.Name, filter.SortOrder),
+                "barcode" => items.OrderByDirection(item => item.Barcode, filter.SortOrder),
+                "price" => items.OrderByDirection(item => item.Price, filter.SortOrder),
+                "stockQuantity" => items.OrderByDirection(item => item.StockQuantity, filter.SortOrder),
+                "isActive" => items.OrderByDirection(item => item.IsActive, filter.SortOrder),
+                "category.name" => items.OrderByDirection(item => item.Category.Name, filter.SortOrder),
+                "notes" => items.OrderByDirection(item => item.Notes, filter.SortOrder),
                 _ => items.OrderBy(item => item.Name)
             };
 
-            return orderedItems.ThenBy(item => item.Id).ToPagedResultAsync(filter, item => item);
+            return orderedItems.ToPagedResultAsync(filter, item => item);
         }
 
         public async Task<ItemDto> GetItemByIdAsync(Guid id, CancellationToken cancellationToken = default)
@@ -142,11 +140,9 @@ namespace AccountingSystem.Services.Implementations
 
             _logger.LogDebug($"ItemService: CreateItemAsync started for item '{model.Name}' in category ID {model.CategoryGuid}.");
 
-            var cancellationToken = model.CancellationToken;
-
             // لا يُضاف أي سجل جديد ما لم توجد عملة رئيسية واحدة .
-            await _currencyService.EnsureExactlyOneMainCurrencyAsync("إضافة المادة", cancellationToken);
-            await EnsureCategoryCanBeAssignedAsync(model.CategoryGuid, model.IsActive, cancellationToken);
+            await _currencyService.EnsureExactlyOneMainCurrencyAsync("إضافة المادة", model.CancellationToken);
+            await EnsureCategoryCanBeAssignedAsync(model.CategoryGuid, model.IsActive, model.CancellationToken);
 
             var item = new Item
             {
@@ -158,9 +154,9 @@ namespace AccountingSystem.Services.Implementations
                 CategoryGuid = model.CategoryGuid
             };
 
-            await _unitOfWork.Repository<Item>().AddAsync(item, cancellationToken);
+            await _unitOfWork.Repository<Item>().AddAsync(item, model.CancellationToken);
 
-            var created = await SaveItemAsync(cancellationToken) > 0;
+            var created = await SaveItemAsync(model.CancellationToken) > 0;
 
             if (created)
             {
@@ -171,7 +167,7 @@ namespace AccountingSystem.Services.Implementations
                 _logger.LogWarn($"ItemService: Item '{model.Name}' was not created because no changes were saved.");
             }
 
-            return await GetItemByIdAsync(item.Id, cancellationToken);
+            return await GetItemByIdAsync(item.Id, model.CancellationToken);
         }
 
         public async Task<ItemDto> UpdateItemAsync(Guid id, UpdateItemDto model)
@@ -184,11 +180,9 @@ namespace AccountingSystem.Services.Implementations
 
             _logger.LogDebug($"ItemService: UpdateItemAsync started for item ID {id}.");
 
-            var cancellationToken = model.CancellationToken;
-
             var item = await _unitOfWork.Repository<Item>()
                 .Select()
-                .FirstOrDefaultAsync(i => i.Id == id, cancellationToken);
+                .FirstOrDefaultAsync(i => i.Id == id, model.CancellationToken);
 
             if (item == null)
             {
@@ -197,7 +191,7 @@ namespace AccountingSystem.Services.Implementations
             }
 
             await EnsureCategoryCanBeAssignedAsync(
-                model.CategoryGuid, model.IsActive, cancellationToken, item.CategoryGuid);
+                model.CategoryGuid, model.IsActive, model.CancellationToken, item.CategoryGuid);
 
             item.Name = model.Name;
             item.Barcode = model.Barcode.Trim();
@@ -209,10 +203,10 @@ namespace AccountingSystem.Services.Implementations
             _unitOfWork.Repository<Item>().Update(item);
 
             // الحفظ بدون تغيير فعلي لا يُعد فشلاً؛ الأخطاء الحقيقية تُرمى كاستثناءات.
-            await SaveItemAsync(cancellationToken);
+            await SaveItemAsync(model.CancellationToken);
 
             _logger.LogInfo($"ItemService: Item with ID {item.Id} updated successfully.");
-            return await GetItemByIdAsync(item.Id, cancellationToken);
+            return await GetItemByIdAsync(item.Id, model.CancellationToken);
         }
 
         private async Task<int> SaveItemAsync(CancellationToken cancellationToken)

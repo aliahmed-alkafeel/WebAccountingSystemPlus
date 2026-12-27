@@ -52,22 +52,22 @@ const filters: ListFilter[] = [
 ]
 
 const columns: Column[] = [
-  { key: 'firstName', title: 'الاسم الأول', width: 9 },
-  { key: 'lastName', title: 'اسم العائلة', width: 9 },
-  { key: 'userName', title: 'اسم المستخدم', width: 10, sortable: false },
-  { key: 'group.groupName', title: 'المجموعة', width: 11 },
-  { key: 'phoneNumber', title: 'رقم الهاتف', width: 12, sortable: false },
-  { key: 'email', title: 'البريد الإلكتروني', width: 15, sortable: false },
+  { key: 'firstName', title: 'الاسم الأول', width: 8 },
+  { key: 'lastName', title: 'اسم العائلة', width: 8 },
+  { key: 'userName', title: 'اسم المستخدم', width: 10 },
+  { key: 'group.groupName', title: 'المجموعة', width: 9 },
+  { key: 'phoneNumber', title: 'رقم الهاتف', width: 12 },
+  { key: 'email', title: 'البريد الإلكتروني', width: 17 },
   {
-    key: 'employeeStartingDate', title: 'تاريخ المباشرة', width: 11, sortable: false,
+    key: 'employeeStartingDate', title: 'تاريخ المباشرة', width: 12,
     value: row => formatDate(row.employeeStartingDate),
   },
   {
-    key: 'employeeEndingDate', title: 'تاريخ انتهاء الخدمة', width: 11, sortable: false,
+    key: 'employeeEndingDate', title: 'تاريخ انتهاء الخدمة', width: 12,
     value: row => formatDate(row.employeeEndingDate),
   },
   {
-    key: 'isActive', title: 'الحالة', sortable: false,
+    key: 'isActive', title: 'الحالة', width: 12,
     value: row => row.employeeEndingDate == null ? 'على رأس العمل' : 'منتهية خدمته',
   },
 ]
@@ -88,13 +88,11 @@ const columns: Column[] = [
       @saved="list?.reload()"
     >
       <v-text-field
-        class="half"
         v-model="form.data.firstName"
         label="الاسم الأول"
         :rules="employeeRules.firstName"
       />
       <v-text-field
-        class="half"
         v-model="form.data.lastName"
         label="اسم العائلة"
         :rules="employeeRules.lastName"
@@ -107,13 +105,11 @@ const columns: Column[] = [
         :rules="employeeRules.groupGuid"
       />
       <v-text-field
-        class="half"
         v-model="form.data.userName"
         label="اسم المستخدم"
         :rules="employeeRules.userName"
       />
       <v-text-field
-        class="half"
         v-model="form.data.password"
         :label="form.mode === 'edit' ? 'كلمة مرور جديدة (اختياري)' : 'كلمة المرور'"
         type="password"
@@ -121,14 +117,12 @@ const columns: Column[] = [
         :rules="employeeRules.password(form.mode, form.data.password)"
       />
       <v-text-field
-        class="half"
         v-model="form.data.email"
         label="البريد الإلكتروني"
         type="email"
         :rules="employeeRules.email"
       />
       <v-text-field
-        class="half"
         v-model="form.data.phoneNumber"
         label="رقم الهاتف"
         type="tel"

@@ -53,18 +53,18 @@ const filters: ListFilter[] = [
 ]
 
 const columns = [
-  { key: 'barcode', title: 'الباركود', width: 17 },
-  { key: 'name', title: 'اسم المادة', width: 22 },
-  { key: 'category.name', title: 'الصنف', width: 16 },
+  { key: 'barcode', title: 'الباركود', width: 15 },
+  { key: 'name', title: 'اسم المادة', width: 23 },
+  { key: 'category.name', title: 'الصنف', width: 15 },
   {
     key: 'price',
     title: 'السعر',
-    width: 13,
+    width: 11,
     headerProps: { class: 'price-heading' },
   },
-  { key: 'stockQuantity', title: 'المخزون', width: 10, sortable: false },
-  { key: 'isActive', title: 'الحالة', width: 12, value: (row: Row) => formatStatus(row.isActive, 'فعّالة') },
-  { key: 'notes', title: 'الملاحظات', sortable: false },
+  { key: 'stockQuantity', title: 'المخزون', width: 10 },
+  { key: 'isActive', title: 'الحالة', width: 10, value: (row: Row) => formatStatus(row.isActive, 'فعّالة') },
+  { key: 'notes', title: 'الملاحظات', width: 16 },
 ]
 </script>
 
@@ -92,13 +92,11 @@ const columns = [
         @keydown.enter.prevent
       />
       <v-text-field
-        class="half"
         v-model="form.data.name"
         label="اسم المادة"
         :rules="itemRules.name"
       />
       <v-autocomplete
-        class="half"
         :model-value="selectedCategory?.id ?? null"
         v-bind="categories.options"
         :items="categoryOptions"
@@ -115,12 +113,11 @@ const columns = [
         step="0.01"
         :rules="itemRules.price"
       />
-      <v-checkbox
+      <v-switch
         class="half"
         v-model="form.data.isActive"
         :disabled="(selectedCategory?.isActive === false && !form.data.isActive) || undefined"
         label="فعّالة"
-        hide-details
       />
       <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="itemRules.notes" />
     </EntityForm>
