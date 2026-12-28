@@ -36,7 +36,6 @@ export function useAccountTree() {
       signal,
       params: { ...params, tree: true, parentGuid },
     })
-
     return data.items
   }
 
