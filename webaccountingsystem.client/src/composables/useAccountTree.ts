@@ -92,9 +92,7 @@ export function useAccountTree() {
         const children = branches.get(account.id)
 
         const expandable = !account.isLeaf && (
-          filtered.value
-            ? Boolean(children?.length)
-            : children === undefined || children.length > 0
+          children ? children.length > 0 : !filtered.value
         )
 
         const open = expandable && (
@@ -144,26 +142,27 @@ export function useAccountTree() {
     } finally {
       if (pending.get(id) === controller)
         pending.delete(id)
-    }
   }
+}
 
-  watch(rows, visible => {
+watch(rows, visible => {
     if (filtered.value) return
 
     for (const row of visible) {
       if (row.open && !failed.has(row.id))
         void loadChildren(row.id)
+
     }
   })
 
   function refresh(
-    _oldParent?: string | null,
     account?: { parentGuid: string | null; isActive: boolean },
     id?: string
   ) {
-    if (id && !account)
-      expanded.delete(id)
-
+if (id && !account) {
+  expanded.delete(id)
+  collapsedMatches.delete(id)
+}
     return true
   }
 

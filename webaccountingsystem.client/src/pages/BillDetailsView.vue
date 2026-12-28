@@ -2,7 +2,7 @@
 import { onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { isAxiosError } from 'axios'
-import AppHeader from '@/components/shared/AppHeader.vue'
+import PageActions from '@/components/shared/PageActions.vue'
 import POSDialog from '@/components/Bills/POSDialog.vue'
 import { formatDate } from '@/components/shared/entityListFormat'
 import { useBillForm, type BillDetails } from '@/composables/useBillForm'
@@ -117,7 +117,7 @@ onUnmounted(() => {
 
 <template>
   <section class="bill-page">
-    <AppHeader>
+    <PageActions>
       <v-btn
         v-if="bill && hasPermission('إدارة الفواتير')"
         class="navbar-action"
@@ -131,7 +131,7 @@ onUnmounted(() => {
         <v-icon icon="mdi-pencil-outline" size="20" />
         <span class="navbar-action-label">تعديل الفاتورة</span>
       </v-btn>
-    </AppHeader>
+    </PageActions>
 
     <POSDialog
       v-if="hasPermission('إدارة الفواتير')"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, useTemplateRef } from 'vue'
-import AppHeader from '../components/shared/AppHeader.vue'
+import PageActions from '../components/shared/PageActions.vue'
 import EntityForm from '../components/shared/EntityForm.vue'
 import DeleteEntity from '../components/shared/DeleteEntity.vue'
 import { useEntityForm } from '@/composables/useEntityForm'
@@ -122,63 +122,50 @@ const columns: Column[] = [
 
 <template>
   <section>
-    <AppHeader type="سند" :can-add="hasPermission('إدارة السندات')" @add="form.insert()" />
-    <EntityForm
-      v-if="hasPermission('إدارة السندات')"
-      v-model="form.formOpen"
-      :mode="form.mode"
-      type="سند"
-      :endpoint="form.endpoint"
-      :data="form.data"
-      @open="loadOptions"
-      @inserted="form.reset(); selectDefaultCurrency()"
-      @saved="rememberSelection(); list?.reload()"
-    >
-      <v-select
-        v-model="form.data.voucherType"
-        :items="['سند قبض', 'سند صرف']"
-        label="نوع السند"
-        :rules="voucherRules.voucherType"
-      />
-      <v-text-field
-        v-model="form.data.date"
-        type="datetime-local"
-        label="التاريخ والوقت"
-        :rules="voucherRules.date"
-      />
-      <v-autocomplete
-        v-model="form.data.accountTreeGuid"
-        v-bind="accounts.options"
-        :items="leafAccounts"
-        item-title="accountName"
-        label="الحساب"
-        :rules="voucherRules.accountTreeGuid"
-      />
-      <v-autocomplete
-        :model-value="selectedCurrency?.id ?? null"
-        v-bind="currencies.options"
-        :items="currencyOptions"
-        item-title="currencyName"
-        label="العملة"
-        :rules="voucherRules.currencyGuid"
-        @update:model-value="selectCurrency"
-      />
-      <v-text-field
-        class="half"
-        v-model.number="form.data.amount"
-        type="number"
-        label="المبلغ"
-        :rules="voucherRules.amount"
-      />
-      <v-text-field
-        class="half"
-        v-model.number="form.data.currencyEqualValue"
-        type="number"
-        step="0.000001"
-        label="سعر الصرف"
-        :disabled="selectedCurrency?.isMain || undefined"
-        :rules="voucherRules.currencyEqualValue"
-      />
+    <PageActions type="سند" :can-add="hasPermission('إدارة السندات')" @add="form.insert()" />
+    <EntityForm v-if="hasPermission('إدارة السندات')"
+                v-model="form.formOpen"
+                :mode="form.mode"
+                type="سند"
+                :endpoint="form.endpoint"
+                :data="form.data"
+                @open="loadOptions"
+                @inserted="form.reset(); selectDefaultCurrency()"
+                @saved="rememberSelection(); list?.reload()">
+      <v-select v-model="form.data.voucherType"
+                :items="['سند قبض', 'سند صرف']"
+                label="نوع السند"
+                :rules="voucherRules.voucherType" />
+
+      <v-autocomplete v-model="form.data.accountTreeGuid"
+                      v-bind="accounts.options"
+                      :items="leafAccounts"
+                      item-title="accountName"
+                      label="الحساب"
+                      :rules="voucherRules.accountTreeGuid" />
+      <v-autocomplete :model-value="selectedCurrency?.id ?? null"
+                      v-bind="currencies.options"
+                      :items="currencyOptions"
+                      item-title="currencyName"
+                      label="العملة"
+                      :rules="voucherRules.currencyGuid"
+                      @update:model-value="selectCurrency" />
+      <v-text-field class="half"
+                    v-model.number="form.data.amount"
+                    type="number"
+                    label="المبلغ"
+                    :rules="voucherRules.amount" />
+      <v-text-field class="half"
+                    v-model.number="form.data.currencyEqualValue"
+                    type="number"
+                    step="0.000001"
+                    label="سعر الصرف"
+                    :disabled="selectedCurrency?.isMain || undefined"
+                    :rules="voucherRules.currencyEqualValue" />
+      <v-text-field v-model="form.data.date"
+                    type="datetime-local"
+                    label="التاريخ والوقت"
+                    :rules="voucherRules.date" />
       <v-textarea v-model="form.data.notes" label="الملاحظات" rows="2" :rules="voucherRules.notes" />
     </EntityForm>
     <DeleteEntity

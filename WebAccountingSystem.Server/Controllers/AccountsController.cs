@@ -30,6 +30,15 @@ namespace AccountingSystem.Controllers
         }
 
         [Authorize(Roles = UserRole.AccessAccountsTree)]
+        [HttpGet("GetValidParentAccounts")]
+        public async Task<IActionResult> GetValidParentAccounts(
+            [FromQuery] bool isChildActive,
+            CancellationToken cancellationToken)
+        {
+            return Ok(await _accountsTreeService.GetValidParentAccountsAsync(isChildActive, cancellationToken));
+        }
+
+        [Authorize(Roles = UserRole.AccessAccountsTree)]
         [HttpGet("GetPaged")]
         public async Task<IActionResult> GetPaged(
             [FromQuery] AccountsTreeFilterDto filter,

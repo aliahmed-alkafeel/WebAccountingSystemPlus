@@ -69,4 +69,4 @@ export const visiblePages = computed(() =>
   sidebarPages.filter(page => hasPermission(page.meta.permission)),
 )
 
-export const firstPage = computed(() => visiblePages.value[0]?.name ?? 'home')
+export const firstPage = computed(() => visiblePages.value[0]?.name ?? '')

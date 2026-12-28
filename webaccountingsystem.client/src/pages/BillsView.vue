@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, useTemplateRef } from 'vue'
-import AppHeader from '../components/shared/AppHeader.vue'
+import PageActions from '../components/shared/PageActions.vue'
 import POSDialog from '../components/Bills/POSDialog.vue'
 import DeleteEntity from '../components/shared/DeleteEntity.vue'
 import { useBillForm, type BillDetails } from '@/composables/useBillForm'
@@ -52,7 +52,7 @@ const columns: Column[] = [
 
 <template>
   <section>
-    <AppHeader>
+    <PageActions>
       <div v-if="hasPermission('إدارة الفواتير')" class="d-flex ga-1">
         <v-btn
           v-for="type in billTypes"
@@ -69,7 +69,7 @@ const columns: Column[] = [
           <span class="bill-add-type">{{ type }}</span>
         </v-btn>
       </div>
-    </AppHeader>
+    </PageActions>
     <POSDialog
       v-if="hasPermission('إدارة الفواتير')"
       v-model="form.formOpen"

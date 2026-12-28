@@ -10,7 +10,6 @@ using System.Linq;
 using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
-
 using WebAccountingSystem.Server.DTOs;
 using WebAccountingSystem.Server.DTOs.AccountsTreeDTOs;
 using WebAccountingSystem.Server.Exceptions;
@@ -214,9 +213,7 @@ namespace AccountingSystem.Services.Implementations
                     throw new AccountsTreeNotFoundException(model.ParentGuid.Value);
                 }
 
-                // لا يمكن تحويل حساب مرتبط بحركات مالية إلى حساب أب.
-                await EnsureCanBecomeParentAsync(parent, model.CancellationToken);
-
+                await EnsureCanBecomeParentAsync(parent, model.IsActive, model.CancellationToken);
                 parent.IsLeaf = false;
                 _unitOfWork.Repository<AccountsTree>().Update(parent);
             }
@@ -293,12 +290,9 @@ namespace AccountingSystem.Services.Implementations
                     throw new AccountsTreeNotFoundException(newParentGuid.Value);
                 }
             }
-
-            // عند تغيير الحساب الأب، نتحقق من إمكانية تحويل الأب الجديد
-            // إلى حساب أب قبل إجراء أي تعديلات.
-            if (oldParentGuid != newParentGuid && newParent != null)
+            if (newParent != null)
             {
-                await EnsureCanBecomeParentAsync(newParent, model.CancellationToken);
+                await EnsureCanBecomeParentAsync(newParent, model.IsActive, model.CancellationToken);
             }
 
             if (oldParentGuid != newParentGuid)
@@ -312,7 +306,6 @@ namespace AccountingSystem.Services.Implementations
                         cancellationToken: model.CancellationToken);
                 }
 
-                // تحديث حالة الأب الجديد.
                 if (newParent != null)
                 {
                     newParent.IsLeaf = false;
@@ -325,13 +318,10 @@ namespace AccountingSystem.Services.Implementations
             account.AccountName = model.AccountName;
             account.Notes = model.Notes;
 
-            // لا يمكن تفعيل الحساب إذا كان الأب غير فعال.
-            account.IsActive = model.IsActive &&
-                               (newParent == null || newParent.IsActive);
+            account.IsActive = model.IsActive;
 
             _unitOfWork.Repository<AccountsTree>().Update(account);
 
-            // عند إيقاف الحساب، يتم إيقاف جميع الحسابات التابعة له.
             if (!account.IsActive)
                 await DeactivateDescendantAccountsAsync(account.Id, model.CancellationToken);
 
@@ -437,7 +427,25 @@ namespace AccountingSystem.Services.Implementations
 
             return deletedAccount;
         }
-
+        public Task<List<AccountsTreeDto>> GetValidParentAccountsAsync(
+            bool isChildActive,
+            CancellationToken cancellationToken = default)
+        {
+            return GetValidParentAccountsQuery(isChildActive)
+                .OrderBy(a => a.AccountCode)
+                .Select(a => new AccountsTreeDto
+                {
+                    Id = a.Id,
+                    CreatedUserId = a.CreatedById ?? Guid.Empty,
+                    ParentGuid = a.ParentGuid,
+                    AccountCode = a.AccountCode,
+                    AccountName = a.AccountName,
+                    IsLeaf = a.IsLeaf,
+                    IsActive = a.IsActive,
+                    Notes = a.Notes
+                })
+                .ToListAsync(cancellationToken);
+        }
         private async Task RefreshParentLeafAsync(
             Guid parentId,
             Guid excludedChildId,
@@ -464,28 +472,37 @@ namespace AccountingSystem.Services.Implementations
             _logger.LogDebug($"AccountsTreesService: Refreshed leaf status for parent account ID {parentId} to {parent.IsLeaf}.");
         }
 
-        private async Task EnsureCanBecomeParentAsync(AccountsTree parent, CancellationToken cancellationToken = default)
+        private async Task EnsureCanBecomeParentAsync(
+            AccountsTree parent,
+            bool isChildActive,
+            CancellationToken cancellationToken = default)
         {
-            if (!parent.IsActive)
-                throw new ConflictException("يجب اختيار حساب أب فعّال.");
+            var isValid = await GetValidParentAccountsQuery(isChildActive)
+                .AnyAsync(a => a.Id == parent.Id, cancellationToken);
 
-            var accountId = parent.Id;
-            var isUsedInBills = await _unitOfWork.Repository<Bill>()
-                .NoTrackingSelect()
-                .AnyAsync(b => b.AccountTreeGuid == accountId, cancellationToken);
+            if (isValid)
+                return;
 
-            var isUsedInVouchers = await _unitOfWork.Repository<Voucher>()
-                .NoTrackingSelect()
-                .AnyAsync(v => v.AccountTreeGuid == accountId, cancellationToken);
+            if (parent.IsDeleted)
+                throw new AccountsTreeNotFoundException(parent.Id);
 
-            if (isUsedInBills || isUsedInVouchers)
-            {
-                _logger.LogWarn($"AccountsTreesService: Account with ID {accountId} cannot become a parent because it is linked to bills or vouchers.");
-                throw new InvalidOperationException(
-                    "لا يمكن تحويل هذا الحساب إلى حساب أب لارتباطه بفواتير أو سندات مالية.");
-            }
+            if (isChildActive && !parent.IsActive)
+                throw new ConflictException("يجب اختيار حساب أب فعّال للحسابات الفعالة.");
+
+            _logger.LogWarn($"AccountsTreesService: Account with ID {parent.Id} cannot become a parent because it is linked to bills or vouchers.");
+
+            throw new InvalidOperationException(
+                "لا يمكن تحويل هذا الحساب إلى حساب أب لارتباطه بفواتير أو سندات مالية.");
         }
-
+        private IQueryable<AccountsTree> GetValidParentAccountsQuery(bool isChildActive)
+        {
+            return _unitOfWork.Repository<AccountsTree>()
+                .NoTrackingSelect()
+                .Where(a => !a.IsDeleted
+                    && (!isChildActive || a.IsActive)
+                    && !a.Bills.Any(b => !b.IsDeleted)
+                    && !a.Vouchers.Any(v => !v.IsDeleted));
+        }
         private async Task EnsureNoCycleAsync(
             Guid accountId,
             Guid newParentId,

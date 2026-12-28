@@ -639,9 +639,8 @@ watch(exactBarcodeProduct, (product, _, onCleanup) => {
             class="insert-button"
             variant="outlined"
             :disabled="saving"
-            @click="open = false"
-          >
-            إلغاء
+            @click="open = false">
+            إغلاق
           </v-btn>
           <v-btn
             type="submit"

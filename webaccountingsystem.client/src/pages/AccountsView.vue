@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import api from '@/services/api'
-import AppHeader from '../components/shared/AppHeader.vue'
+import PageActions from '../components/shared/PageActions.vue'
 import EntityForm from '../components/shared/EntityForm.vue'
 import DeleteEntity from '../components/shared/DeleteEntity.vue'
 import { useEntityForm } from '@/composables/useEntityForm'
-import { activeOptions } from '@/composables/useEntityOptions'
 import { hasPermission } from '@/services/permissionService'
 import { useAccountTree } from '@/composables/useAccountTree'
 import EntityFilters, {
@@ -14,6 +13,7 @@ import EntityFilters, {
 } from '../components/shared/EntityFilters.vue'
 import EntityList, {
     type Column,
+    type PagedResponse,
     type Row,
 } from '../components/shared/EntityList.vue'
 import { formatStatus } from '../components/shared/entityListFormat'
@@ -31,8 +31,6 @@ const form = reactive(useEntityForm('/api/accounts', () => ({
     notes: '',
 })))
 
-const previousParent = ref<string | null>(null)
-
 function editAccount(row: Row) {
     form.edit({
       id: row.id,
@@ -42,28 +40,22 @@ function editAccount(row: Row) {
       isActive: row.isActive,
       notes: row.notes ?? '',
     })
-
-    previousParent.value = form.data.parentGuid
 }
 
 function confirmDelete(row: Row) {
-    previousParent.value = row.parentGuid ? String(row.parentGuid) : null
     form.confirmDelete(row.id, row.accountName)
 }
 
 function saved() {
-    const reload = form.mode === 'edit'
-      ? refresh(previousParent.value, form.data, form.id)
-      : refresh(undefined, form.data)
+    const reload = refresh(form.data, form.id)
 
-    previousParent.value = form.data.parentGuid
     accountsVersion.value++
 
     if (reload) void list.value?.reload()
 }
 
 function deleted() {
-    if (refresh(previousParent.value, undefined, form.id))
+    if (refresh(undefined, form.id))
       void list.value?.reload()
 }
 
@@ -72,6 +64,7 @@ type Parent = {
     accountCode: string
     accountName: string
     parentGuid: string | null
+    isLeaf: boolean
     isActive: boolean
 }
 
@@ -83,7 +76,7 @@ const accountsVersion = ref(0)
 const parentTitle = (item: Parent) =>
     `${item.accountCode} - ${item.accountName}`
 
-function getParentCandidates() {
+const parents = computed(() => {
     if (form.mode !== 'edit' || !form.id)
       return accounts.value
 
@@ -97,7 +90,7 @@ function getParentCandidates() {
       childrenByParent.set(account.parentGuid, children)
     }
 
-    const excludedIds = new Set([String(form.id)])
+    const excludedIds = new Set([form.id])
 
     for (const id of excludedIds) {
       for (const childId of childrenByParent.get(id) ?? [])
@@ -105,14 +98,7 @@ function getParentCandidates() {
     }
 
     return accounts.value.filter(account => !excludedIds.has(account.id))
-}
-
-const parents = computed(() =>
-    activeOptions(
-      getParentCandidates(),
-      form.mode === 'edit' ? previousParent.value : null,
-    )
-)
+})
 
 const selectedParent = computed(() =>
     accounts.value.find(item => item.id === form.data.parentGuid)
@@ -123,9 +109,10 @@ watch(
       () => form.formOpen &&
         hasPermission('عرض شجرة الحسابات') &&
         hasPermission('إدارة شجرة الحسابات'),
+      () => form.data.isActive,
       accountsVersion,
     ],
-    async ([open], _, onCleanup) => {
+    async ([open, isChildActive], _, onCleanup) => {
       accounts.value = []
       parentError.value = ''
       findingParent.value = false
@@ -138,7 +125,8 @@ watch(
       findingParent.value = true
 
       try {
-        const { data } = await api.get<Parent[]>('/api/accounts', {
+        const { data } = await api.get<Parent[]>('/api/accounts/GetValidParentAccounts', {
+          params: { isChildActive },
           signal: controller.signal,
         })
 
@@ -155,13 +143,14 @@ watch(
 )
 
 watch(
-    () => form.data.parentGuid,
-    parentGuid => {
+    () => form.formOpen ? form.data.parentGuid : null,
+    async (parentGuid, _, onCleanup) => {
       if (selectedParent.value?.isActive === false)
         form.data.isActive = false
 
       if (form.mode !== 'insert' || !form.formOpen) return
 
+      parentError.value = ''
       form.data.accountCode = ''
 
       const parent = selectedParent.value
@@ -170,11 +159,27 @@ watch(
 
       const prefix = parent.accountCode
 
-      const numbers = accounts.value
-        .filter(item =>
-          item.parentGuid === parentGuid &&
-          item.accountCode.startsWith(prefix)
-        )
+      let children: Parent[] = []
+      if (!parent.isLeaf) {
+        // نحتاج رموز جميع الأبناء، حتى غير المؤهلين ليكونوا حسابات أب.
+        const controller = new AbortController()
+        onCleanup(() => controller.abort())
+        try {
+          const { data } = await api.get<PagedResponse<Parent>>('/api/accounts/GetPaged', {
+            params: { parentGuid, pageSize: -1 },
+            signal: controller.signal,
+          })
+          if (controller.signal.aborted || form.data.accountCode) return
+          children = data.items
+        } catch {
+          if (!controller.signal.aborted)
+            parentError.value = 'تعذّر تحميل الحسابات الفرعية.'
+          return
+        }
+      }
+
+      const numbers = children
+        .filter(item => item.accountCode.startsWith(prefix))
         .map(item => Number(item.accountCode.slice(prefix.length)))
         .filter(number => Number.isInteger(number) && number > 0)
 
@@ -227,7 +232,7 @@ const columns: Column[] = [
 
 <template>
   <section>
-    <AppHeader type="حساب"
+    <PageActions type="حساب"
                :can-add="hasPermission('إدارة شجرة الحسابات')"
                @add="form.insert()" />
 

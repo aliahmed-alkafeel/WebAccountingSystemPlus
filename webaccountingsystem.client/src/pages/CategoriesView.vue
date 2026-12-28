@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref, useTemplateRef } from 'vue'
-import AppHeader from '../components/shared/AppHeader.vue'
+import PageActions from '../components/shared/PageActions.vue'
 import EntityForm from '../components/shared/EntityForm.vue'
 import DeleteEntity from '../components/shared/DeleteEntity.vue'
 import { useEntityForm } from '@/composables/useEntityForm'
@@ -34,7 +34,7 @@ const columns: Column[] = [
 
 <template>
   <section>
-    <AppHeader type="صنف" :can-add="hasPermission('إدارة الأصناف')" @add="form.insert()" />
+    <PageActions type="صنف" :can-add="hasPermission('إدارة الأصناف')" @add="form.insert()" />
     <EntityForm
       v-if="hasPermission('إدارة الأصناف')"
       v-model="form.formOpen"
