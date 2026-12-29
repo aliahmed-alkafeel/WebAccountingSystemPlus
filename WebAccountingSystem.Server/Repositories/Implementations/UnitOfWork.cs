@@ -9,6 +9,9 @@ using AccountingSystem.Entities;
 using AccountingSystem.Data;
 using AccountingSystem.Repositories.Interfaces;
 using Data.Repositories.Implementations;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using System.Data;
 
 namespace AccountingSystem.Repositories.Implementations
 {
@@ -35,6 +38,7 @@ namespace AccountingSystem.Repositories.Implementations
 
             return (IGenericRepository<T>)repo;
         }
+
         public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
             return await _context.SaveChangesAsync(cancellationToken);

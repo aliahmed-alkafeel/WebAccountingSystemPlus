@@ -48,7 +48,7 @@ const employeePayload = computed(() => ({
 const query = ref<ListQuery>({})
 const filters: ListFilter[] = [
   { key: 'groupName', label: 'اسم المجموعة' },
-  { key: 'isActive', label: 'الحالة', type: 'boolean', trueLabel: 'فعّال', falseLabel: 'غير فعّال' },
+  { key: 'isActive', label: 'الحالة', type: 'boolean', trueLabel: 'مستمر بالعمل', falseLabel: 'منتهية خدمته' },
 ]
 
 const columns: Column[] = [
@@ -68,7 +68,7 @@ const columns: Column[] = [
   },
   {
     key: 'isActive', title: 'الحالة', width: 12,
-    value: row => row.employeeEndingDate == null ? 'على رأس العمل' : 'منتهية خدمته',
+    value: row => row.isActive ? 'مستمر بالعمل' : 'منتهية خدمته',
   },
 ]
 </script>
@@ -159,12 +159,6 @@ const columns: Column[] = [
       ref="list" endpoint="/api/employees/GetPaged" :columns="columns" :query="query"
       @edit="editEmployee"
       @delete="row => form.confirmDelete(row.id, row.userName)"
-    >
-      <template #[`item.isActive`]="{ item, value }">
-        <v-chip :color="item.employeeEndingDate == null ? 'success' : 'error'" size="small" variant="tonal">
-          {{ value }}
-        </v-chip>
-      </template>
-    </EntityList>
+    />
   </section>
 </template>

@@ -261,7 +261,9 @@ namespace AccountingSystem.Services.Implementations
                 model.CurrencyGuid, model.CurrencyEqualValue, model.CancellationToken, voucher.CurrencyGuid);
             await _unitOfWork.ValidateActiveLeafAsync(model.AccountTreeGuid.Value, model.CancellationToken, voucher.AccountTreeGuid);
 
-            voucher.VoucherNumber = model.VoucherNumber;
+            voucher.VoucherNumber = voucher.VoucherType != model.VoucherType
+                ? await GenerateVoucherNumberAsync(model.VoucherType, model.CancellationToken)
+                : model.VoucherNumber;
             voucher.VoucherType = model.VoucherType;
             voucher.AccountTreeGuid = model.AccountTreeGuid.Value;
             voucher.Amount = model.Amount.Value;

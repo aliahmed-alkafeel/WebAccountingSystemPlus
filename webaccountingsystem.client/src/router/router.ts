@@ -20,7 +20,19 @@ const router = createRouter({
       name: 'home',
       component: MainLayout,
       meta: { requiresAuth: true },
-      children: sidebarPages,
+      children: [
+        ...sidebarPages,
+        {
+          path: 'forbidden',
+          name: 'forbidden',
+          component: () => import('../pages/ForbiddenView.vue'),
+        },
+      ],
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      name: 'not-found',
+      component: () => import('../pages/NotFoundView.vue'),
     },
   ],
 })
@@ -40,9 +52,11 @@ router.beforeEach(async to => {
       throw error
     }
   }
+  if (to.name === 'home')
+  return firstPage.value === 'home' ? true : { name: firstPage.value }
 
-  if (hasPermission(to.meta.permission)) return true
-
-  return to.name === firstPage.value ? true : { name: firstPage.value }
+  if (to.name === 'forbidden' || hasPermission(to.meta.permission))
+    return true
+  return { name: 'forbidden' }
 })
 export default router

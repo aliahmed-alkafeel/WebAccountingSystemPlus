@@ -38,7 +38,7 @@ app.use(router)
 app.use(createRulesPlugin({ aliases: validationAliases }, vuetify.locale))
 app.use(Vue3Toastify, {
   autoClose: 3000,
-  position: 'bottom-center',
+  position: 'top-right',
   rtl: true,
   transition: toast.TRANSITIONS.SLIDE,
   // theme: 'colored',

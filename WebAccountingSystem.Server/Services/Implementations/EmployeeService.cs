@@ -41,6 +41,7 @@ namespace AccountingSystem.Services.Implementations
 
         public Task<PagedResultDto<EmployeeDto, EmployeeFilterDto>> GetPagedEmployeesAsync(EmployeeFilterDto filter)
         {
+            var now = DateTime.Now;
             var query = _unitOfWork.Repository<Employee>().NoTrackingSelect();
 
             query = query.Where(employee => employee.Group != null && !employee.Group.IsDeleted);
@@ -51,7 +52,7 @@ namespace AccountingSystem.Services.Implementations
             if (filter.GroupName?.Trim() is { Length: > 0 } groupName)
                 query = query.Where(employee => employee.Group.GroupName.Contains(groupName));
             if (filter.IsActive is bool isActive)
-                query = query.Where(employee => (employee.EmployeeEndingDate == null) == isActive);
+                query = query.Where(employee => (employee.EmployeeEndingDate == null || employee.EmployeeEndingDate > now) == isActive);
 
             var ordered = filter.SortBy switch
             {
@@ -63,7 +64,7 @@ namespace AccountingSystem.Services.Implementations
                 "email" => query.OrderByDirection(employee => employee.Email, filter.SortOrder),
                 "employeeStartingDate" => query.OrderByDirection(employee => employee.EmployeeStartingDate, filter.SortOrder),
                 "employeeEndingDate" => query.OrderByDirection(employee => employee.EmployeeEndingDate, filter.SortOrder),
-                "isActive" => query.OrderByDirection(employee => employee.EmployeeEndingDate == null, filter.SortOrder),
+                "isActive" => query.OrderByDirection(employee => employee.EmployeeEndingDate == null || employee.EmployeeEndingDate > now, filter.SortOrder),
                 _ => query.OrderBy(employee => employee.FirstName)
             };
 
@@ -359,7 +360,7 @@ namespace AccountingSystem.Services.Implementations
                 return false;
             }
 
-            if (employee.EmployeeEndingDate.HasValue)
+            if (employee.EmployeeEndingDate <= DateTime.Now)
             {
                 _logger.LogWarn($"EmployeeService: Employee with ID {id} is already terminated.");
                 return false;
@@ -415,7 +416,7 @@ namespace AccountingSystem.Services.Implementations
                 throw new ConflictException("لا يمكن حذف موظف ينتمي إلى مجموعة المسؤولين.");
             }
 
-            if (!employee.EmployeeEndingDate.HasValue)
+            if (employee.EmployeeEndingDate == null || employee.EmployeeEndingDate > DateTime.Now)
             {
                 employee.EmployeeEndingDate = DateTime.Now.Date;
             }

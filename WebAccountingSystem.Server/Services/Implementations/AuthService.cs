@@ -43,7 +43,7 @@ namespace AccountingSystem.Services.Implementations
             var result = (_employee != null
                 && await _userManager.CheckPasswordAsync(_employee, loginViewModel.Password)
                 && !_employee.IsDeleted
-                && _employee.EmployeeEndingDate == null);
+                && (_employee.EmployeeEndingDate == null || _employee.EmployeeEndingDate > DateTime.Now));
             if (!result)
             {
                 _logger.LogWarn($"AuthService: LoginAsync failed for user {loginViewModel.UserName}.");
@@ -192,7 +192,7 @@ namespace AccountingSystem.Services.Implementations
                 .SingleOrDefaultAsync(x => x.RefreshToken == hashedToken, cancellationToken);
             if (employee == null ||
                 employee.IsDeleted ||
-                employee.EmployeeEndingDate.HasValue ||
+                employee.EmployeeEndingDate <= DateTime.Now ||
                 employee.RefreshTokenExpiryTime <= DateTime.Now)
             {
                 _logger.LogWarn("AuthService: Invalid or expired refresh token.");

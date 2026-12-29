@@ -12,17 +12,12 @@ namespace AccountingSystem.Entities
     public class AccountsTree : BaseEntity
     {
         public Guid? ParentGuid { get; set; }
-
         public string AccountCode { get; set; } = null!;
-
         public string AccountName { get; set; } = null!;
-
         public bool IsLeaf { get; set; }
-
         public bool IsActive { get; set; }
         [ForeignKey(nameof(ParentGuid))]
         public AccountsTree Parent { get; set; } = null!;
-
         public ICollection<Bill> Bills { get; set; } = new HashSet<Bill>();
         public ICollection<Voucher> Vouchers { get; set; } = new HashSet<Voucher>();
     }

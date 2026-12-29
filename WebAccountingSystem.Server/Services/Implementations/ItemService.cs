@@ -8,6 +8,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -271,12 +272,17 @@ namespace AccountingSystem.Services.Implementations
                 _logger.LogWarn($"ItemService: Item with ID {modelId} was not found for deletion.");
                 throw new ItemNotFoundException(modelId);
             }
+            if (await _unitOfWork.Repository<BillItem>().NoTrackingSelect()
+                .AnyAsync(line => line.ItemGuid == modelId && !line.Bill.IsDeleted, cancellationToken))
+                throw new ConflictException("لا يمكن حذف المادة لارتباطها بفواتير.");
 
             var deletedItem = await GetItemByIdAsync(modelId, cancellationToken);
 
             _unitOfWork.Repository<Item>().Delete(item);
 
             var deleted = await _unitOfWork.SaveChangesAsync(cancellationToken) > 0;
+
+
 
             if (deleted)
             {

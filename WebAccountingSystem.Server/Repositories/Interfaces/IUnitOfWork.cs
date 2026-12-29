@@ -7,6 +7,8 @@ using System.Threading.Tasks;
 using Data.Repositories.Interfaces;
 using AccountingSystem.Entities;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore.Storage;
+using System.Data;
 
 namespace AccountingSystem.Repositories.Interfaces
 {

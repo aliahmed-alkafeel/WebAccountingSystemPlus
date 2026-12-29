@@ -5,6 +5,7 @@ const accessToken = ref<string | null>(
 )
 
 export function getAccessToken() {
+
   return accessToken.value
 }
 

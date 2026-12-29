@@ -18,6 +18,7 @@ namespace AccountingSystem.DTOs
         public string PhoneNumber { get; set; } = null!;
         public DateTime EmployeeStartingDate { get; set; }
         public DateTime? EmployeeEndingDate { get; set; }
+        public bool IsActive => EmployeeEndingDate == null || EmployeeEndingDate > DateTime.Now;
 
         public string Email { get; set; } = null!;
 

@@ -17,10 +17,8 @@ const drawer = ref(!mobile.value)
 
   <v-main class="workspace">
     <v-container class="workspace-content" fluid>
-      <RouterView v-if="hasPermission(route.meta.permission)" />
-      <v-alert v-else type="info" variant="tonal">
-        {{ route.name === 'home' ? 'لا توجد صفحات متاحة لصلاحيات حسابك.' : 'ليست لديك صلاحية عرض هذه الصفحة.' }}
-      </v-alert>
+      <RouterView />
+
     </v-container>
   </v-main>
 </template>

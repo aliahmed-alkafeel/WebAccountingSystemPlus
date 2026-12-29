@@ -12,9 +12,7 @@ namespace AccountingSystem.Entities
     public class Bill : BaseEntity
     {
         public int BillNumber { get; set; }
-
         public string BillType { get; set; } = null!;
-
         public Guid AccountTreeGuid { get; set; }
 
         public Guid CurrencyGuid { get; set; }
