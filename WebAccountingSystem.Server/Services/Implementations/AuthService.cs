@@ -8,12 +8,14 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using WebAccountingSystem.Server.DTOs;
+using WebAccountingSystem.Server.Entities.ConfigurationModels;
 using WebAccountingSystem.Server.Exceptions.BadRequest;
 
 namespace AccountingSystem.Services.Implementations
@@ -21,20 +23,20 @@ namespace AccountingSystem.Services.Implementations
     public class AuthService : IAuthService
     {
         private readonly UserManager<Employee> _userManager;
-        private readonly IConfiguration _configuration;
+        private readonly JwtConfiguration _jwtConfiguration;
         private Employee? _employee;
         private readonly IUnitOfWork _unitOfWork;
         private readonly ILoggerManager _logger;
         public AuthService(
             UserManager<Employee> userManager,
-            IConfiguration configuration,
+            IOptionsMonitor<JwtConfiguration> configuration,
             IUnitOfWork unitOfWork,
             ILoggerManager logger)
         {
             _userManager = userManager;
-            _configuration = configuration;
             _unitOfWork = unitOfWork;
             _logger = logger;
+            _jwtConfiguration = configuration.Get("JwtSettings2");
         }
 
         public async Task<bool> ValidateUser(LoginDto loginViewModel)
@@ -138,12 +140,11 @@ namespace AccountingSystem.Services.Implementations
         }
         private JwtSecurityToken GenerateTokenOptions(SigningCredentials signingCredentials, List<Claim> claims)
         {
-            var jwtSettings = _configuration.GetSection("JwtSettings");
             var tokenOptions = new JwtSecurityToken(
-                issuer: jwtSettings["validIssuer"],
-                audience: jwtSettings["validAudience"],
+                issuer: _jwtConfiguration.ValidIssuer,
+                audience: _jwtConfiguration.ValidAudience,
                 claims: claims,
-                expires: DateTime.Now.AddMinutes(Convert.ToDouble(jwtSettings["expiresInMinutes"])),
+                expires: DateTime.Now.AddMinutes(Convert.ToDouble(_jwtConfiguration.expiresInMinutes)),
                 signingCredentials: signingCredentials
                 );
             return tokenOptions;

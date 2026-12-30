@@ -16,6 +16,7 @@ using Microsoft.IdentityModel.Tokens;
 using NLog;
 using RestaurantManagement.Areas.Dashboard.Services;
 using System.Text;
+using WebAccountingSystem.Server.Entities.ConfigurationModels;
 using WebAccountingSystem.Server.Filters;
 using WebAccountingSystem.Server.Validators;
 using WebAccountingSystem.Server.Validators.Employees;
@@ -32,6 +33,7 @@ namespace AccountingSystem.Extensions
             builder.Services.AddAuthentication();
             builder.Services.ConfigureIdentity();
             builder.Services.ConfigureJWT(builder.Configuration);
+            builder.Services.AddJwtConfiguration(builder.Configuration);
             builder.Services.ConfigureCors();
             builder.Services.ConfigureIISIntegration();
             builder.Services.ConfigureSqlContext(builder.Configuration);
@@ -109,7 +111,8 @@ namespace AccountingSystem.Extensions
         }
         public static void ConfigureJWT(this IServiceCollection services, IConfiguration configuration)
         {
-            var jwtSettings = configuration.GetSection("JwtSettings");
+            var jwtConfiguration = new JwtConfiguration();
+            configuration.Bind(jwtConfiguration.Section, jwtConfiguration);
             var secretKey = Environment.GetEnvironmentVariable("SECRET");
             services.AddAuthentication(opt =>
             {
@@ -123,8 +126,8 @@ namespace AccountingSystem.Extensions
                     ValidateAudience = true,
                     ValidateLifetime = true,
                     ValidateIssuerSigningKey = true,
-                    ValidIssuer = jwtSettings["validIssuer"],
-                    ValidAudience = jwtSettings["validAudience"],
+                    ValidIssuer = jwtConfiguration.ValidIssuer,
+                    ValidAudience = jwtConfiguration.ValidAudience,
                     IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
                     NameClaimType = "name",
                     RoleClaimType = "role",
@@ -160,6 +163,13 @@ namespace AccountingSystem.Extensions
             {
                 options.InvalidModelStateResponseFactory = RequestValidation.InvalidBindingResponse;
             });
+        }
+        public static void AddJwtConfiguration(this IServiceCollection services,
+        IConfiguration configuration)
+        {
+            services.Configure<JwtConfiguration>("JwtSettings", configuration.GetSection("JwtSettings"));
+            services.Configure<JwtConfiguration>("JwtSettings2", configuration.GetSection("JwtSettings2"));
+
         }
     }
 }
